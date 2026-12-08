@@ -112,6 +112,10 @@
 
     <!-- ===== หน้าเช็คอิน/เช็คเอาท์ ===== -->
     <div id="viewCheck">
+      <nav class="tabs hidden" id="legTabs">
+        <button id="legIn">ขาเข้า</button>
+        <button id="legOut">ขาออก</button>
+      </nav>
       <section class="card status">
         <span class="dot" id="statusDot"></span>
         <div><div id="statusText"></div><div class="muted" id="statusSub"></div></div>
@@ -202,6 +206,7 @@ const $ = (id) => document.getElementById(id);
 let state = null, pos = null, map, userMarker, accCircle, busy = false;
 let preferred = null;   // จาก rich menu: ?action=in | out | req
 let reqKind = null, slip = null;
+let leg = null;         // BDF: ขาเข้า (IN) / ขาออก (OUT)
 
 async function main() {
   try {
@@ -220,12 +225,14 @@ async function main() {
     return block('รอการอนุมัติ', `ลงทะเบียนชื่อ “${res.user.name}” แล้ว กรุณาแจ้งผู้ดูแลระบบให้อนุมัติ จากนั้นเปิดหน้านี้อีกครั้ง`);
   }
   state = res;
-  state.config = Object.assign({ fields: { IN: [], OUT: [] }, vehicles: [], requisition: false }, state.config || {});
+  state.config = Object.assign({ fields: { IN: [], OUT: [] }, vehicles: [], requisition: false,
+    labels: { IN: 'เช็คอิน', OUT: 'เช็คเอาท์' }, legs: null, geofence: true }, state.config || {});
+  setupLegs();
   $('loading').classList.add('hidden');
   $('app').classList.remove('hidden');
   renderProfile(); renderStatus();
   try { initMap(); } catch (e) { dbg('map error: ' + e.message); }
-  dbg('v1126d'); dbgPermission();
+  dbg('v1208'); dbgPermission();
   try { startGeo(); } catch (e) { dbg('startGeo error: ' + e.name + ' ' + e.message); }
 
   $('btnIn').onclick = () => submit('checkin');
@@ -267,6 +274,33 @@ async function api(action, data = {}) {
   }
 }
 
+/* ---------- ป้ายปุ่ม + ขาเข้า/ขาออก (BDF) ---------- */
+const LB = () => state.config.labels;
+function setupLegs() {
+  const legs = state.config.legs;
+  $('btnIn').innerHTML = LB().IN + '<small>' + (legs ? '' : 'เข้างาน') + '</small>';
+  $('btnOut').innerHTML = LB().OUT + '<small>' + (legs ? '' : 'ออกงาน') + '</small>';
+  $('tabCheck').textContent = LB().IN + ' / ' + LB().OUT;
+  if (!legs) return;
+  $('legTabs').classList.remove('hidden');
+  $('legIn').textContent = legs.IN.label; $('legOut').textContent = legs.OUT.label;
+  leg = preferred === 'out' ? 'OUT' : 'IN';
+  $('legIn').onclick = () => setLeg('IN');
+  $('legOut').onclick = () => setLeg('OUT');
+}
+function setLeg(k) {
+  const open = state.openCheckIn;
+  if (open && open.leg && open.leg !== k) return showError(`มีเที่ยว${(state.config.legs[open.leg] || {}).label || ''}ค้างอยู่ กรุณากด${LB().OUT}ก่อน`);
+  leg = k; renderStatus();
+}
+/** ขาที่ใช้อยู่: ถ้ามีเที่ยวค้าง = ขาของเที่ยวนั้น */
+function curLeg() { return (state.openCheckIn && state.openCheckIn.leg) || leg; }
+function fieldsFor(next) {
+  const c = state.config;
+  if (c.legs) { const lg = c.legs[curLeg()]; return (lg && lg.fields && lg.fields[next]) || []; }
+  return (c.fields && c.fields[next]) || [];
+}
+
 /* ---------- Render ---------- */
 function renderProfile() {
   if (state.user.picture) $('avatar').src = state.user.picture; else $('avatar').classList.add('hidden');
@@ -276,11 +310,20 @@ function renderProfile() {
 
 function renderStatus() {
   const open = state.openCheckIn;
+  const legs = state.config.legs;
+  if (legs) {
+    const k = curLeg();
+    $('legIn').classList.toggle('on', k === 'IN'); $('legOut').classList.toggle('on', k === 'OUT');
+    $('btnIn').innerHTML = LB().IN + `<small>${legs[k].label}</small>`;
+    $('btnOut').innerHTML = LB().OUT + `<small>${legs[k].label}</small>`;
+  }
   $('statusDot').classList.toggle('on', !!open);
-  $('statusText').textContent = open ? 'กำลังทำงาน' : 'ยังไม่ได้เช็คอิน';
+  $('statusText').textContent = open
+    ? (legs ? `กำลังวิ่ง${(legs[open.leg] || {}).label || ''}` : 'กำลังทำงาน')
+    : (legs ? 'ยังไม่มีเที่ยวค้าง' : `ยังไม่ได้${LB().IN}`);
   $('statusSub').textContent = open
-    ? `เช็คอิน ${open.date} ${open.time} น. · ${open.site}` + (open.note ? ` · ${open.note}` : '')
-    : 'กดเช็คอินเมื่อถึงสถานที่ทำงาน';
+    ? `${open.label || LB().IN} ${open.date} ${open.time} น.` + (open.site ? ` · ${open.site}` : '') + (open.note ? ` · ${open.note}` : '')
+    : (legs ? `เลือกขาเข้า/ขาออก แล้วกด${LB().IN}` : `กด${LB().IN}เมื่อถึงสถานที่ทำงาน`);
 
   const tl = $('timeline');
   tl.innerHTML = '';
@@ -289,7 +332,8 @@ function renderStatus() {
     const li = document.createElement('li');
     li.innerHTML = '<span class="tm"></span><span></span>';
     li.children[0].textContent = r.time;
-    li.children[1].textContent = `${r.type === 'IN' ? 'เช็คอิน' : 'เช็คเอาท์'} · ${r.site} (${r.distance} ม.)` + (r.note ? ` · ${r.note}` : '');
+    li.children[1].textContent = (r.label || (r.type === 'IN' ? LB().IN : LB().OUT))
+      + (r.site ? ` · ${r.site} (${r.distance} ม.)` : '') + (r.note ? ` · ${r.note}` : '');
     tl.appendChild(li);
   });
   renderFields();
@@ -299,11 +343,14 @@ function renderStatus() {
 /** ช่องกรอกข้อมูลเพิ่มเติม สำหรับปุ่มถัดไป (เช็คอิน หรือ เช็คเอาท์) */
 function renderFields() {
   const next = state.openCheckIn ? 'OUT' : 'IN';
-  const list = (state.config && state.config.fields && state.config.fields[next]) || [];
+  const list = fieldsFor(next);
   const box = $('fields');
+  const keep = {};   // จำค่าที่กรอกไว้ ตอนสลับขา (เฉพาะเมื่อยังเป็นปุ่มเดิม ไม่ใช่หลังบันทึกแล้ว)
+  if (box.dataset.next === next) box.querySelectorAll('input').forEach((i) => { keep[i.id] = i.value; });
+  box.dataset.next = next;
   box.innerHTML = '';
   $('fieldsCard').classList.toggle('hidden', !list.length);
-  $('fieldsTitle').textContent = list.length ? `กรอกก่อนกด${next === 'IN' ? 'เช็คอิน' : 'เช็คเอาท์'}` : '';
+  $('fieldsTitle').textContent = list.length ? `กรอกก่อนกด${LB()[next]}` : '';
   list.forEach((f) => {
     const lab = document.createElement('label');
     lab.className = 'f'; lab.htmlFor = 'f_' + f.key; lab.textContent = f.label;
@@ -317,6 +364,7 @@ function renderFields() {
       box.appendChild(dl); inp.setAttribute('list', dl.id);
       inp.placeholder = 'แตะเพื่อเลือกทะเบียน';
     }
+    if (keep[inp.id]) inp.value = keep[inp.id];
     inp.oninput = updateButtons;
     box.appendChild(lab);
     if (f.unit) {
@@ -326,7 +374,7 @@ function renderFields() {
     } else box.appendChild(inp);
     if (f.key === 'odometer' && next === 'OUT' && state.openCheckIn.odometer != null) {
       const h = document.createElement('div'); h.className = 'muted';
-      h.textContent = `ตอนเช็คอิน: ${state.openCheckIn.odometer.toLocaleString()}`;
+      h.textContent = `ตอน${LB().IN}: ${state.openCheckIn.odometer.toLocaleString()}` + (state.openCheckIn.plate ? ` · ${state.openCheckIn.plate}` : '');
       box.appendChild(h);
     }
   });
@@ -334,7 +382,7 @@ function renderFields() {
 
 function fieldValues() {
   const next = state.openCheckIn ? 'OUT' : 'IN';
-  const list = (state.config && state.config.fields && state.config.fields[next]) || [];
+  const list = fieldsFor(next);
   const out = {};
   let ok = true;
   list.forEach((f) => {
@@ -418,8 +466,10 @@ function onPosition(p) {
   }
 
   const acc = Math.round(pos.accuracy);
-  if (!near) setBadge('bad', 'ไม่มีสถานที่ทำงาน');
-  else if (pos.accuracy > MAX_ACCURACY_M) setBadge('bad', 'GPS ไม่แม่นยำ');
+  const geofence = state.config.geofence !== false;
+  if (pos.accuracy > MAX_ACCURACY_M) setBadge('bad', 'GPS ไม่แม่นยำ');
+  else if (!geofence) setBadge('ok', near && near.distance <= near.radius ? 'อยู่ในพื้นที่' : 'พร้อมบันทึก');
+  else if (!near) setBadge('bad', 'ไม่มีสถานที่ทำงาน');
   else if (near.distance <= near.radius) setBadge('ok', 'อยู่ในพื้นที่');
   else setBadge('bad', 'อยู่นอกพื้นที่');
   $('geoDetail').textContent = near
@@ -465,7 +515,8 @@ async function submit(action) {
   try {
     let p;
     try { p = await freshPosition(); } catch (e) { geoError(e); showError('ไม่สามารถอ่านตำแหน่งปัจจุบันได้'); return; }
-    const res = await api(action, { lat: p.lat, lng: p.lng, accuracy: p.accuracy, posTime: p.time, fields: fv.values });
+    const extra = state.config.legs ? { leg: curLeg() } : {};
+    const res = await api(action, { lat: p.lat, lng: p.lng, accuracy: p.accuracy, posTime: p.time, fields: fv.values, ...extra });
     if (!res) return;
     showResult(res);
     const st = await api('status');
@@ -479,12 +530,12 @@ async function submit(action) {
 let lastResult = null;
 function showResult(r) {
   lastResult = r;
-  const what = r.type === 'IN' ? 'เช็คอิน' : 'เช็คเอาท์';
+  const what = r.label || (r.type === 'IN' ? LB().IN : LB().OUT);
   $('resIcon').className = 'icon ' + (r.passed ? 'ok' : 'bad');
   $('resIcon').textContent = r.passed ? '✓' : '✕';
   $('resTitle').textContent = r.passed ? `${what}สำเร็จ` : `${what}ไม่สำเร็จ`;
   $('resSub').textContent = r.passed
-    ? `${r.time} น. · ${r.site} (ห่าง ${r.distance} ม.)` + (r.hours !== '' ? ` · ทำงาน ${fmtHours(r.hours)}` : '')
+    ? `${r.time} น.` + (r.site ? ` · ${r.site} (ห่าง ${r.distance} ม.)` : '') + (r.hours !== '' ? ` · ${state.config.legs ? 'ใช้เวลา' : 'ทำงาน'} ${fmtHours(r.hours)}` : '')
     : 'ระบบบันทึกความพยายามครั้งนี้ไว้แล้ว';
   $('resExtra').textContent = (r.extraLines || []).join('\n');
   const ul = $('resProblems'); ul.innerHTML = '';
@@ -512,9 +563,10 @@ async function onCloseResult() {
   if (r.reqId) {
     text = `🧾 ส่ง${r.kind} ${r.amount.toLocaleString()} บาท\nเลขที่ ${r.reqId} · รออนุมัติ`;
   } else {
-    const what = r.type === 'IN' ? '✅ เช็คอิน' : '🏁 เช็คเอาท์';
-    text = `${what} ${r.date} ${r.time} น.\n📍 ${r.site} (ห่าง ${r.distance} ม. ±${r.accuracy} ม.)`
-      + (r.hours !== '' ? `\n⏱ ทำงาน ${fmtHours(r.hours)}` : '')
+    const what = (r.type === 'IN' ? '✅ ' : '🏁 ') + (r.label || (r.type === 'IN' ? LB().IN : LB().OUT));
+    text = `${what} ${r.date} ${r.time} น.`
+      + (r.site ? `\n📍 ${r.site} (ห่าง ${r.distance} ม. ±${r.accuracy} ม.)` : `\n📍 ±${r.accuracy} ม.`)
+      + (r.hours !== '' ? `\n⏱ ${state.config.legs ? 'ใช้เวลา' : 'ทำงาน'} ${fmtHours(r.hours)}` : '')
       + ((r.extraLines || []).length ? '\n' + r.extraLines.join('\n') : '');
   }
   try { await liff.sendMessages([{ type: 'text', text }]); } catch (e) { /* ไม่มีสิทธิ์ส่งข้อความ ไม่เป็นไร */ }
