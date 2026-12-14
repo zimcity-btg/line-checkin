@@ -47,8 +47,12 @@
     .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .seg button { font: inherit; padding: 12px 6px; border-radius: 12px; border: 2px solid var(--line); background: #fff; cursor: pointer; font-weight: 600; color: var(--text); }
     .seg button.on { border-color: var(--green); background: #e6f9ee; color: var(--green-dark); }
-    .slip { display: flex; gap: 10px; align-items: center; }
-    .slip img { width: 72px; height: 72px; object-fit: cover; border-radius: 10px; background: var(--line); }
+    .slip { display: flex; gap: 10px; flex-wrap: wrap; }
+    .slip:empty { display: none; }
+    .slip .thumb { position: relative; }
+    .slip img { width: 72px; height: 72px; object-fit: cover; border-radius: 10px; background: var(--line); display: block; }
+    .slip .thumb button { position: absolute; top: -6px; right: -6px; width: 24px; height: 24px; border-radius: 50%; border: 0;
+      background: #16191d; color: #fff; font-size: 16px; line-height: 24px; padding: 0; cursor: pointer; }
 
     .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
     .btn { border: 0; border-radius: 14px; padding: 18px 8px; font: inherit; font-size: 17px; font-weight: 700; cursor: pointer; color: #fff; }
@@ -177,31 +181,37 @@
           <button id="kindRet" data-k="RET">คืน/เคลียร์หลังงาน</button>
         </div>
 
-        <label class="f">ขอเบิกภายในวันที่ <span class="muted">(เฉพาะวันพุธ / ศุกร์)</span></label>
+        <label class="f" id="dueLbl">ขอเบิกภายในวันที่ <span class="muted">(เฉพาะวันพุธ / ศุกร์)</span></label>
         <button class="pick" id="dueBtn">แตะเพื่อเลือกวัน</button>
 
-        <label class="f">เบี้ยเลี้ยง</label>
-        <div class="range">
-          <button class="pick" id="fromBtn">วันเริ่มต้น</button><span class="muted">ถึง</span>
-          <button class="pick" id="toBtn">วันสิ้นสุด</button>
+        <label class="f" for="retDays">เบี้ยเลี้ยง</label>
+        <div id="advDays">
+          <div class="range">
+            <button class="pick" id="fromBtn">วันเริ่มต้น</button><span class="muted">ถึง</span>
+            <button class="pick" id="toBtn">วันสิ้นสุด</button>
+          </div>
+          <div class="info" id="daysInfo"></div>
         </div>
-        <div class="info" id="daysInfo"></div>
+        <div id="retDaysBox" class="hidden">
+          <div class="unit"><input class="inp" id="retDays" inputmode="numeric" pattern="[0-9]*" placeholder="0" autocomplete="off"><span>วัน</span></div>
+        </div>
 
         <label class="f" for="nights">ที่พัก</label>
         <div class="unit"><input class="inp" id="nights" inputmode="numeric" pattern="[0-9]*" placeholder="0" autocomplete="off"><span>คืน</span></div>
-        <div class="info" id="nightsInfo"></div>
-        <div class="nights" id="nightList"></div>
+        <div id="advNights">
+          <div class="info" id="nightsInfo"></div>
+          <div class="nights" id="nightList"></div>
+        </div>
 
         <label class="f" for="reqPlace">สถานที่ปฏิบัติงาน</label>
         <input class="inp" id="reqPlace" maxlength="120" placeholder="เช่น ไซต์งาน ลำพูน" autocomplete="off" style="font-size:16px">
 
         <label class="f">สลิป / ใบเสร็จ <span class="muted" id="slipHint">(ไม่บังคับ)</span></label>
-        <div class="slip">
-          <img id="slipPreview" class="hidden" alt="">
-          <label class="btn out" style="flex:1;text-align:center;padding:12px">📷 ถ่าย / เลือกรูป
-            <input type="file" id="slipFile" accept="image/*" class="hidden">
-          </label>
-        </div>
+        <div class="slip" id="slipList"></div>
+        <label class="btn out" id="slipAdd" style="display:block;text-align:center;padding:12px;margin-top:8px">📷 ถ่าย / เลือกรูป (ได้หลายรูป)
+          <input type="file" id="slipFile" accept="image/*" multiple class="hidden">
+        </label>
+        <div class="info" id="slipCount"></div>
         <button class="btn req" id="btnReq" style="margin-top:14px">ส่งเบิก</button>
       </section>
       <section class="card">
@@ -247,7 +257,7 @@ const MAX_FIX_AGE_MS = 30000;
 const $ = (id) => document.getElementById(id);
 let state = null, pos = null, map, userMarker, accCircle, busy = false;
 let preferred = null;   // จาก rich menu: ?action=in | out | req
-let reqKind = null, slip = null;
+let reqKind = null, slips = [];   // slips = data URL ของรูปสลิป (JPEG)
 let leg = null;         // BDF: ขาเข้า (IN) / ขาออก (OUT)
 
 async function main() {
@@ -275,7 +285,7 @@ async function main() {
   renderProfile(); renderStatus();
   if (state.config.gps) {
     try { initMap(); } catch (e) { dbg('map error: ' + e.message); }
-    dbg('v1210'); dbgPermission();
+    dbg('v1212'); dbgPermission();
     try { startGeo(); } catch (e) { dbg('startGeo error: ' + e.name + ' ' + e.message); }
   } else geoCard.classList.add('hidden');   // กรอกชื่อสถานที่แทน GPS
 
@@ -639,6 +649,20 @@ function setKind(k) {
   $('kindAdv').classList.toggle('on', k === 'ADV');
   $('kindRet').classList.toggle('on', k === 'RET');
   $('slipHint').textContent = k === 'RET' ? '(บังคับ)' : '(ไม่บังคับ)';
+  const ret = k === 'RET';
+  // คืนเงิน: วันที่ = วันในสลิป (เลือกได้ทุกวัน) · เบี้ยเลี้ยง/ที่พัก กรอกเป็นจำนวน
+  $('dueLbl').innerHTML = ret ? 'วันที่คืนเงิน <span class="muted">(ตรงกับวันที่ในสลิป)</span>'
+    : 'ขอเบิกภายในวันที่ <span class="muted">(เฉพาะวันพุธ / ศุกร์)</span>';
+  $('advDays').classList.toggle('hidden', ret);
+  $('retDaysBox').classList.toggle('hidden', !ret);
+  $('advNights').classList.toggle('hidden', ret);
+  if (!ret && rq.due && !dueAllowed(rq.due)) rq.due = '';
+  $('btnReq').textContent = ret ? 'ส่งคืน' : 'ส่งเบิก';
+  renderReqForm();
+}
+function dueAllowed(s) {
+  if (reqKind === 'RET') return true;
+  const w = pYmd(s).getDay(); return (w === 3 || w === 5) && s >= ymd(new Date());
 }
 
 function renderReq() {
@@ -698,8 +722,9 @@ function setupReqForm() {
   $('calPrev').onclick = () => { cal.m--; if (cal.m < 0) { cal.m = 11; cal.y--; } drawCal(); };
   $('calNext').onclick = () => { cal.m++; if (cal.m > 11) { cal.m = 0; cal.y++; } drawCal(); };
   $('calClose').onclick = () => $('calOverlay').classList.add('hidden');
-  $('dueBtn').onclick = () => openCal({ value: rq.due, hint: 'เลือกได้เฉพาะวันพุธและวันศุกร์',
-    allow: (s) => { const w = pYmd(s).getDay(); return (w === 3 || w === 5) && s >= ymd(new Date()); },
+  $('dueBtn').onclick = () => openCal({ value: rq.due,
+    hint: reqKind === 'RET' ? 'เลือกวันเดียวกับวันที่ในสลิปคืนเงิน' : 'เลือกได้เฉพาะวันพุธและวันศุกร์',
+    allow: dueAllowed,
     onPick: (s) => { rq.due = s; renderReqForm(); } });
   $('fromBtn').onclick = () => openCal({ value: rq.from, hint: 'วันเริ่มต้นเบี้ยเลี้ยง', allow: () => true,
     onPick: (s) => { rq.from = s; if (rq.to && (rq.to < s || daysBetween(s, rq.to) > REQ_MAX_DAYS)) rq.to = ''; renderReqForm(); } });
@@ -747,22 +772,38 @@ function renderReqForm() {
   });
 }
 /** ย่อรูปให้ด้านยาวไม่เกิน 1600px แล้วแปลงเป็น JPEG (ไฟล์เล็ก ส่งเร็ว) */
+const MAX_SLIPS = 5;
 function onSlip(e) {
-  const file = e.target.files && e.target.files[0];
-  if (!file) return;
-  const img = new Image();
-  img.onload = () => {
-    const scale = Math.min(1, 1600 / Math.max(img.width, img.height));
-    const c = document.createElement('canvas');
-    c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
-    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-    const url = c.toDataURL('image/jpeg', 0.8);
-    slip = url.split(',')[1];
-    $('slipPreview').src = url; $('slipPreview').classList.remove('hidden');
-    URL.revokeObjectURL(img.src);
-  };
-  img.onerror = () => showError('อ่านรูปไม่ได้ กรุณาเลือกรูปอื่น');
-  img.src = URL.createObjectURL(file);
+  const files = [...(e.target.files || [])];
+  e.target.value = '';   // เลือกรูปเดิมซ้ำได้ / กดเพิ่มรูปต่อได้
+  const room = MAX_SLIPS - slips.length;
+  if (files.length > room) showError(`แนบสลิปได้สูงสุด ${MAX_SLIPS} รูป`);
+  files.slice(0, Math.max(0, room)).forEach((file) => {
+    const img = new Image();
+    img.onload = () => {
+      const scale = Math.min(1, 1600 / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      if (slips.length < MAX_SLIPS) slips.push(c.toDataURL('image/jpeg', 0.8));
+      URL.revokeObjectURL(img.src);
+      renderSlips();
+    };
+    img.onerror = () => showError('อ่านรูปไม่ได้ กรุณาเลือกรูปอื่น');
+    img.src = URL.createObjectURL(file);
+  });
+}
+function renderSlips() {
+  const box = $('slipList'); box.innerHTML = '';
+  slips.forEach((url, i) => {
+    const w = document.createElement('div'); w.className = 'thumb';
+    const im = document.createElement('img'); im.src = url; im.alt = '';
+    const x = document.createElement('button'); x.type = 'button'; x.textContent = '×'; x.setAttribute('aria-label', 'ลบรูป');
+    x.onclick = () => { slips.splice(i, 1); renderSlips(); };
+    w.append(im, x); box.appendChild(w);
+  });
+  $('slipAdd').classList.toggle('hidden', slips.length >= MAX_SLIPS);
+  $('slipCount').textContent = slips.length ? `${slips.length}/${MAX_SLIPS} รูป` : '';
 }
 
 async function submitReq() {
@@ -770,32 +811,43 @@ async function submitReq() {
   const n = parseInt($('nights').value, 10) || 0;
   const place = $('reqPlace').value.trim();
   if (!reqKind) return showError('กรุณาเลือกประเภท');
-  if (!rq.due) return showError('กรุณาเลือกวันที่ขอเบิก (วันพุธหรือวันศุกร์)');
-  if (!rq.from || !rq.to) return showError('กรุณาเลือกวันเริ่มต้นและวันสิ้นสุดของเบี้ยเลี้ยง');
-  if (n > nightDates().length) return showError(`ช่วงเบี้ยเลี้ยงนี้มีที่พักได้สูงสุด ${nightDates().length} คืน`);
-  if (rq.picked.size !== n) return showError(`กรุณาเลือกคืนที่เบิกค่าที่พักให้ครบ ${n} คืน`);
+  const ret = reqKind === 'RET';
+  const label = ret ? 'ส่งคืน' : 'ส่งเบิก';
+  let payload;
+  if (ret) {
+    const dRaw = $('retDays').value.trim(), nRaw = $('nights').value.trim();
+    if (!rq.due) return showError('กรุณาเลือกวันที่คืนเงิน (ตรงกับวันที่ในสลิป)');
+    if (!/^\d*$/.test(dRaw) || !/^\d*$/.test(nRaw)) return showError('จำนวนวัน / คืน ต้องเป็นตัวเลขจำนวนเต็ม');
+    const d = parseInt(dRaw, 10) || 0;
+    if (d > REQ_MAX_DAYS) return showError(`เบี้ยเลี้ยงไม่เกิน ${REQ_MAX_DAYS} วันต่อใบ`);
+    payload = { kind: 'RET', dueDate: rq.due, days: d, nights: n };
+  } else {
+    if (!rq.due) return showError('กรุณาเลือกวันที่ขอเบิก (วันพุธหรือวันศุกร์)');
+    if (!rq.from || !rq.to) return showError('กรุณาเลือกวันเริ่มต้นและวันสิ้นสุดของเบี้ยเลี้ยง');
+    if (n > nightDates().length) return showError(`ช่วงเบี้ยเลี้ยงนี้มีที่พักได้สูงสุด ${nightDates().length} คืน`);
+    if (rq.picked.size !== n) return showError(`กรุณาเลือกคืนที่เบิกค่าที่พักให้ครบ ${n} คืน`);
+    payload = { kind: 'ADV', dueDate: rq.due, allowFrom: rq.from, allowTo: rq.to, nights: n, nightDates: [...rq.picked].sort() };
+  }
   if (!place) return showError('กรุณากรอกสถานที่ปฏิบัติงาน');
-  if (reqKind === 'RET' && !slip) return showError('การคืน/เคลียร์เงิน ต้องแนบสลิปหรือใบเสร็จ');
+  if (ret && !slips.length) return showError('การคืน/เคลียร์เงิน ต้องแนบสลิปหรือใบเสร็จ');
   busy = true;
   const btn = $('btnReq'); btn.disabled = true; btn.textContent = 'กำลังส่ง…';
   try {
-    const res = await api('reqSubmit', { kind: reqKind, dueDate: rq.due, allowFrom: rq.from, allowTo: rq.to,
-      nights: n, nightDates: [...rq.picked].sort(), place, slip, slipType: slip ? 'image/jpeg' : '' });
+    const res = await api('reqSubmit', Object.assign(payload, { place, slips: slips.map((u) => u.split(',')[1]) }));
     if (!res) return;
     state.requisitions = res.requisitions; renderReq();
     rq.due = rq.from = rq.to = ''; rq.picked.clear();
-    $('nights').value = ''; $('reqPlace').value = ''; slip = null; $('slipFile').value = '';
-    $('slipPreview').classList.add('hidden'); renderReqForm();
+    $('nights').value = ''; $('retDays').value = ''; $('reqPlace').value = ''; slips = []; renderSlips(); renderReqForm();
     lastResult = { passed: true, reqId: res.id, kind: res.kind, summary: res.summary };
     $('resIcon').className = 'icon ok'; $('resIcon').textContent = '✓';
-    $('resTitle').textContent = 'ส่งเบิกแล้ว';
+    $('resTitle').textContent = ret ? 'ส่งคืนแล้ว' : 'ส่งเบิกแล้ว';
     $('resSub').textContent = `${res.kind} · เลขที่ ${res.id}`;
     $('resExtra').textContent = res.summary.split(' · ').join('\n') + '\n\nรอแอดมินอนุมัติ ระบบจะแจ้งผลในแชทนี้';
     $('resProblems').innerHTML = '';
     $('resClose').textContent = liff.isInClient() ? 'ตกลงและปิด' : 'ตกลง';
     $('overlay').classList.remove('hidden');
   } finally {
-    busy = false; btn.disabled = false; btn.textContent = 'ส่งเบิก';
+    busy = false; btn.disabled = false; btn.textContent = label;
   }
 }
 /* ---------- Utils ---------- */
