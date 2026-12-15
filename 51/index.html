@@ -1,0 +1,872 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>ตอกบัตร_ใบเบิก</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+  <style>
+    :root {
+      --green: #06C755; --green-dark: #05a847; --red: #e5484d; --amber: #d98b00; --blue: #2563eb;
+      --bg: #f3f5f7; --card: #fff; --text: #16191d; --muted: #6b7280; --line: #e5e7eb;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: 'Noto Sans Thai', system-ui, sans-serif; background: var(--bg); color: var(--text); font-size: 15px; }
+    main { max-width: 480px; margin: 0 auto; padding: 16px 16px calc(24px + env(safe-area-inset-bottom)); }
+    .card { background: var(--card); border-radius: 16px; padding: 16px; margin-bottom: 12px; box-shadow: 0 1px 2px rgba(0,0,0,.05); }
+    .muted { color: var(--muted); font-size: 13px; }
+    .hidden { display: none !important; }
+
+    .profile { display: flex; align-items: center; gap: 12px; }
+    .profile img { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; background: var(--line); }
+    .profile .name { font-weight: 600; font-size: 17px; }
+    .clock { margin-left: auto; text-align: right; }
+    .clock .t { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+    .status { display: flex; align-items: center; gap: 10px; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); flex: none; }
+    .dot.on { background: var(--green); box-shadow: 0 0 0 4px rgba(6,199,85,.18); }
+
+    #map { height: 200px; border-radius: 12px; margin: 12px 0 10px; z-index: 0; }
+    .geo { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; }
+    .badge.ok { background: #e6f9ee; color: var(--green-dark); }
+    .badge.bad { background: #fdecec; color: var(--red); }
+    .badge.wait { background: #fff4e0; color: var(--amber); }
+    .link { background: none; border: 0; color: var(--green-dark); font: inherit; font-size: 13px; padding: 4px 0; cursor: pointer; }
+
+    label.f { display: block; font-weight: 600; margin: 10px 0 6px; }
+    label.f:first-of-type { margin-top: 0; }
+    .inp { width: 100%; font: inherit; font-size: 20px; padding: 12px 14px; border: 2px solid var(--line); border-radius: 12px; background: #fff; color: var(--text); }
+    .inp:focus { outline: none; border-color: var(--green); }
+    textarea.inp { font-size: 16px; min-height: 76px; resize: vertical; }
+    .unit { display: flex; align-items: center; gap: 8px; }
+    .unit span { color: var(--muted); }
+    .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .seg button { font: inherit; padding: 12px 6px; border-radius: 12px; border: 2px solid var(--line); background: #fff; cursor: pointer; font-weight: 600; color: var(--text); }
+    .seg button.on { border-color: var(--green); background: #e6f9ee; color: var(--green-dark); }
+    .slip { display: flex; gap: 10px; flex-wrap: wrap; }
+    .slip:empty { display: none; }
+    .slip .thumb { position: relative; }
+    .slip img { width: 72px; height: 72px; object-fit: cover; border-radius: 10px; background: var(--line); display: block; }
+    .slip .thumb button { position: absolute; top: -6px; right: -6px; width: 24px; height: 24px; border-radius: 50%; border: 0;
+      background: #16191d; color: #fff; font-size: 16px; line-height: 24px; padding: 0; cursor: pointer; }
+
+    .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+    .btn { border: 0; border-radius: 14px; padding: 18px 8px; font: inherit; font-size: 17px; font-weight: 700; cursor: pointer; color: #fff; }
+    .btn small { display: block; font-weight: 400; font-size: 12px; opacity: .9; }
+    .btn.in { background: var(--green); }
+    .btn.out { background: #1f2937; }
+    .btn.req { background: var(--blue); width: 100%; }
+    .btn:disabled { background: #cfd4da; color: #fff; cursor: not-allowed; }
+    .btn.primary { outline: 3px solid rgba(6,199,85,.35); outline-offset: 2px; }
+    .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: #e5e7eb; padding: 4px; border-radius: 12px; margin-bottom: 12px; }
+    .tabs button { font: inherit; font-weight: 600; border: 0; border-radius: 9px; padding: 9px; background: transparent; color: var(--muted); cursor: pointer; }
+    .tabs button.on { background: #fff; color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+
+    .timeline { list-style: none; margin: 8px 0 0; padding: 0; }
+    .timeline li { display: flex; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
+    .timeline li:first-child { border-top: 0; }
+    .timeline .tm { font-weight: 600; font-variant-numeric: tabular-nums; width: 52px; flex: none; }
+    .pill { font-size: 12px; padding: 1px 8px; border-radius: 999px; margin-left: auto; white-space: nowrap; align-self: center; }
+    .pill.w { background: #fff4e0; color: var(--amber); } .pill.o { background: #e6f9ee; color: var(--green-dark); } .pill.n { background: #fdecec; color: var(--red); }
+    .bal { display: flex; justify-content: space-between; align-items: baseline; }
+    .bal b { font-size: 22px; }
+
+    .notice { text-align: center; padding: 32px 16px; }
+    .notice h2 { margin: 8px 0; font-size: 19px; }
+    .spinner { width: 36px; height: 36px; border: 4px solid var(--line); border-top-color: var(--green); border-radius: 50%; margin: 0 auto; animation: spin 1s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .overlay { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 10; }
+    .sheet { background: #fff; border-radius: 20px; padding: 24px 20px; width: 100%; max-width: 400px; text-align: center; }
+    .sheet .icon { width: 64px; height: 64px; border-radius: 50%; margin: 0 auto 8px; display: grid; place-items: center; font-size: 34px; color: #fff; }
+    .sheet .icon.ok { background: var(--green); } .sheet .icon.bad { background: var(--red); }
+    .sheet h2 { margin: 6px 0 4px; }
+    .sheet ul { text-align: left; padding-left: 20px; color: var(--red); }
+    .sheet .extra { margin-top: 6px; font-weight: 600; white-space: pre-line; }
+    .sheet .btn { width: 100%; margin-top: 12px; padding: 14px; font-size: 16px; }
+    .pick { width: 100%; font: inherit; font-size: 16px; text-align: left; padding: 12px 14px; border: 2px solid var(--line); border-radius: 12px; background: #fff; color: var(--muted); cursor: pointer; }
+    .pick.on { color: var(--text); font-weight: 600; border-color: var(--blue); }
+    .pick::before { content: '📅 '; }
+    .range { display: grid; grid-template-columns: 1fr auto 1fr; gap: 6px; align-items: center; }
+    .range .pick { font-size: 14px; padding: 12px 8px; }
+    .info { margin-top: 6px; font-size: 13px; color: var(--muted); }
+    .info b { color: var(--blue); }
+    .nights { display: grid; gap: 6px; margin-top: 8px; }
+    .night { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 2px solid var(--line); border-radius: 12px; cursor: pointer; }
+    .night.on { border-color: var(--blue); background: #eef3ff; }
+    .night.off { opacity: .45; }
+    .night input { width: 20px; height: 20px; accent-color: var(--blue); }
+    .cal { text-align: left; }
+    .calHead { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+    .calHead button { border: 0; background: #f3f5f7; border-radius: 10px; width: 40px; height: 40px; font-size: 22px; cursor: pointer; }
+    .calGrid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-top: 10px; }
+    .calGrid .dow { text-align: center; font-size: 12px; color: var(--muted); padding: 4px 0; }
+    .calGrid button { aspect-ratio: 1; border: 0; border-radius: 10px; background: #eef3ff; font: inherit; font-weight: 700; color: var(--blue); cursor: pointer; }
+    .calGrid button:disabled { background: transparent; color: #c4c8ce; font-weight: 400; cursor: default; }
+    .calGrid button.today { outline: 2px solid var(--line); }
+    .calGrid button.sel { background: var(--blue); color: #fff; }
+  </style>
+</head>
+<body>
+<main>
+  <section id="loading" class="card notice"><div class="spinner"></div><p class="muted">กำลังโหลด…</p></section>
+
+  <section id="blocked" class="card notice hidden">
+    <h2 id="blockedTitle"></h2>
+    <p id="blockedMsg" class="muted"></p>
+  </section>
+
+  <div id="app" class="hidden">
+    <section class="card profile">
+      <img id="avatar" alt="">
+      <div>
+        <div class="name" id="empName"></div>
+        <div class="muted" id="empCode"></div>
+      </div>
+      <div class="clock"><div class="t" id="clock">--:--</div><div class="muted" id="today"></div></div>
+    </section>
+
+    <nav class="tabs hidden" id="tabs">
+      <button id="tabReq">ใบเบิก</button>
+      <button id="tabCheck" class="on">เช็คอิน / เอาท์</button>
+    </nav>
+
+    <!-- ===== หน้าเช็คอิน/เช็คเอาท์ ===== -->
+    <div id="viewCheck">
+      <nav class="tabs hidden" id="legTabs">
+        <button id="legIn">ขาเข้า</button>
+        <button id="legOut">ขาออก</button>
+      </nav>
+      <section class="card status">
+        <span class="dot" id="statusDot"></span>
+        <div><div id="statusText"></div><div class="muted" id="statusSub"></div></div>
+      </section>
+
+      <section class="card" id="geoCard">
+        <div class="geo">
+          <strong>ตำแหน่งของคุณ</strong>
+          <span class="badge wait" id="geoBadge">กำลังหาตำแหน่ง…</span>
+        </div>
+        <div id="map"></div>
+        <div class="muted" id="geoDetail">กรุณาอนุญาตให้เข้าถึงตำแหน่ง</div>
+        <button class="link" id="refreshGeo">↻ อัปเดตตำแหน่ง</button>
+      </section>
+
+      <section class="card hidden" id="fieldsCard">
+        <div id="fieldsTitle" class="muted" style="margin-bottom:6px"></div>
+        <div id="fields"></div>
+      </section>
+
+      <section class="actions">
+        <button class="btn in" id="btnIn" disabled>เช็คอิน<small>เข้างาน</small></button>
+        <button class="btn out" id="btnOut" disabled>เช็คเอาท์<small>ออกงาน</small></button>
+      </section>
+
+      <section class="card">
+        <strong>รายการวันนี้</strong>
+        <ul class="timeline" id="timeline"></ul>
+      </section>
+    </div>
+
+    <!-- ===== หน้าใบเบิก ===== -->
+    <div id="viewReq" class="hidden">
+      <section class="card">
+        <label class="f">ประเภท</label>
+        <div class="seg">
+          <button id="kindAdv" data-k="ADV">เบิกก่อนงาน</button>
+          <button id="kindRet" data-k="RET">คืน/เคลียร์หลังงาน</button>
+        </div>
+
+        <label class="f" id="dueLbl">ขอเบิกภายในวันที่ <span class="muted">(เฉพาะวันพุธ / ศุกร์)</span></label>
+        <button class="pick" id="dueBtn">แตะเพื่อเลือกวัน</button>
+
+        <label class="f" for="retDays">เบี้ยเลี้ยง</label>
+        <div id="advDays">
+          <div class="range">
+            <button class="pick" id="fromBtn">วันเริ่มต้น</button><span class="muted">ถึง</span>
+            <button class="pick" id="toBtn">วันสิ้นสุด</button>
+          </div>
+          <div class="info" id="daysInfo"></div>
+        </div>
+        <div id="retDaysBox" class="hidden">
+          <div class="unit"><input class="inp" id="retDays" inputmode="numeric" pattern="[0-9]*" placeholder="0" autocomplete="off"><span>วัน</span></div>
+        </div>
+
+        <label class="f" for="nights">ที่พัก</label>
+        <div class="unit"><input class="inp" id="nights" inputmode="numeric" pattern="[0-9]*" placeholder="0" autocomplete="off"><span>คืน</span></div>
+        <div id="advNights">
+          <div class="info" id="nightsInfo"></div>
+          <div class="nights" id="nightList"></div>
+        </div>
+
+        <label class="f" for="reqPlace">สถานที่ปฏิบัติงาน</label>
+        <input class="inp" id="reqPlace" maxlength="120" placeholder="เช่น ไซต์งาน ลำพูน" autocomplete="off" style="font-size:16px">
+
+        <label class="f">สลิป / ใบเสร็จ <span class="muted" id="slipHint">(ไม่บังคับ)</span></label>
+        <div class="slip" id="slipList"></div>
+        <label class="btn out" id="slipAdd" style="display:block;text-align:center;padding:12px;margin-top:8px">📷 ถ่าย / เลือกรูป (ได้หลายรูป)
+          <input type="file" id="slipFile" accept="image/*" multiple class="hidden">
+        </label>
+        <div class="info" id="slipCount"></div>
+        <button class="btn req" id="btnReq" style="margin-top:14px">ส่งเบิก</button>
+      </section>
+      <section class="card">
+        <strong>รายการล่าสุด</strong>
+        <ul class="timeline" id="reqList"></ul>
+      </section>
+    </div>  </div>
+  </div>
+</main>
+
+<div id="overlay" class="overlay hidden">
+  <div class="sheet">
+    <div class="icon" id="resIcon"></div>
+    <h2 id="resTitle"></h2>
+    <div class="muted" id="resSub"></div>
+    <div class="extra" id="resExtra"></div>
+    <ul id="resProblems"></ul>
+    <button class="btn in" id="resClose">ตกลง</button>
+  </div>
+</div>
+
+<div id="calOverlay" class="overlay hidden">
+  <div class="sheet cal">
+    <div class="calHead"><button id="calPrev" aria-label="เดือนก่อน">‹</button><strong id="calTitle"></strong><button id="calNext" aria-label="เดือนถัดไป">›</button></div>
+    <div class="muted" id="calHint"></div>
+    <div class="calGrid" id="calGrid"></div>
+    <button class="btn out" id="calClose">ยกเลิก</button>
+  </div>
+</div>
+
+<script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+/* ====== ตั้งค่า (แก้ 2 บรรทัดนี้ให้ตรงกับ OA นี้) ====== */
+const LIFF_ID = '2013190898-CdloOUUV';         // LIFF ID ของ MINI App ของ OA นี้
+const API_URL = 'https://script.google.com/macros/s/AKfycbz8VnCD_n02zwPZMpX6mR87nlUgr45huubm2XBFt9gE_zGWXqdnVkU4jR6LHy1xeReM-Q/exec';         // URL Web App ของ Apps Script ของ OA นี้ (ลงท้าย /exec)
+/* ===================================================== */
+window.addEventListener('error', function (e) { try { dbg('JS error: ' + e.message); } catch (_) {} });
+window.addEventListener('unhandledrejection', function (e) { try { dbg('Promise error: ' + (e.reason && e.reason.message || e.reason)); } catch (_) {} });
+const MAX_ACCURACY_M = 100;
+const MAX_FIX_AGE_MS = 30000;
+
+const $ = (id) => document.getElementById(id);
+let state = null, pos = null, map, userMarker, accCircle, busy = false;
+let preferred = null;   // จาก rich menu: ?action=in | out | req
+let reqKind = null, slips = [];   // slips = data URL ของรูปสลิป (JPEG)
+let leg = null;         // BDF: ขาเข้า (IN) / ขาออก (OUT)
+
+async function main() {
+  try {
+    await liff.init({ liffId: LIFF_ID });
+    if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return; }
+  } catch (e) {
+    return block('เปิดแอปไม่สำเร็จ', 'LIFF init error: ' + e.message);
+  }
+  preferred = new URLSearchParams(location.search).get('action');
+  tickClock(); setInterval(tickClock, 1000);
+
+  const res = await api('status');
+  if (!res) return;
+  if (res.config && res.config.title) document.title = res.config.title;
+  if (!res.employee.approved) {
+    return block('รอการอนุมัติ', `ลงทะเบียนชื่อ “${res.user.name}” แล้ว กรุณาแจ้งผู้ดูแลระบบให้อนุมัติ จากนั้นเปิดหน้านี้อีกครั้ง`);
+  }
+  state = res;
+  state.config = Object.assign({ fields: { IN: [], OUT: [] }, vehicles: [], requisition: false,
+    labels: { IN: 'เช็คอิน', OUT: 'เช็คเอาท์' }, legs: null, geofence: true, gps: true }, state.config || {});
+  setupLegs();
+  $('loading').classList.add('hidden');
+  $('app').classList.remove('hidden');
+  renderProfile(); renderStatus();
+  if (state.config.gps) {
+    try { initMap(); } catch (e) { dbg('map error: ' + e.message); }
+    dbg('v1212'); dbgPermission();
+    try { startGeo(); } catch (e) { dbg('startGeo error: ' + e.name + ' ' + e.message); }
+  } else geoCard.classList.add('hidden');   // กรอกชื่อสถานที่แทน GPS
+
+  $('btnIn').onclick = () => submit('checkin');
+  $('btnOut').onclick = () => submit('checkout');
+  $('refreshGeo').onclick = () => startGeo(true);
+  $('resClose').onclick = onCloseResult;
+
+  if (state.config.requisition) {
+    $('tabs').classList.remove('hidden');
+    $('tabReq').onclick = () => showView('req');
+    $('tabCheck').onclick = () => showView('check');
+    $('kindAdv').onclick = $('kindRet').onclick = (e) => setKind(e.currentTarget.dataset.k);
+    $('slipFile').onchange = onSlip;
+    $('btnReq').onclick = submitReq;
+    setupReqForm();
+    renderReq();
+    if (preferred === 'req') showView('req');
+  }
+}
+
+/* ---------- API ---------- */
+async function api(action, data = {}) {
+  try {
+    const r = await fetch(API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action, idToken: liff.getIDToken(), ...data }),
+    });
+    const res = await r.json();
+    if (!res.ok) {
+      if (res.code === 'TOKEN_INVALID' && !liff.isInClient()) { liff.logout(); liff.login({ redirectUri: location.href }); return null; }
+      if (action === 'status') block('ใช้งานไม่ได้', res.message); else showError(res.message);
+      return null;
+    }
+    return res;
+  } catch (e) {
+    if (action === 'status') block('เชื่อมต่อไม่สำเร็จ', 'กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่');
+    else showError('เชื่อมต่อไม่สำเร็จ กรุณาลองใหม่');
+    return null;
+  }
+}
+
+/* ---------- ป้ายปุ่ม + ขาเข้า/ขาออก (BDF) ---------- */
+const LB = () => state.config.labels;
+function setupLegs() {
+  const legs = state.config.legs;
+  $('btnIn').innerHTML = LB().IN + '<small>' + (legs ? '' : 'เข้างาน') + '</small>';
+  $('btnOut').innerHTML = LB().OUT + '<small>' + (legs ? '' : 'ออกงาน') + '</small>';
+  $('tabCheck').textContent = LB().IN + ' / ' + LB().OUT;
+  if (!legs) return;
+  $('legTabs').classList.remove('hidden');
+  $('legIn').textContent = legs.IN.label; $('legOut').textContent = legs.OUT.label;
+  leg = preferred === 'out' ? 'OUT' : 'IN';
+  $('legIn').onclick = () => setLeg('IN');
+  $('legOut').onclick = () => setLeg('OUT');
+}
+function setLeg(k) {
+  const open = state.openCheckIn;
+  if (open && open.leg && open.leg !== k) return showError(`มีเที่ยว${(state.config.legs[open.leg] || {}).label || ''}ค้างอยู่ กรุณากด${LB().OUT}ก่อน`);
+  leg = k; renderStatus();
+}
+/** ขาที่ใช้อยู่: ถ้ามีเที่ยวค้าง = ขาของเที่ยวนั้น */
+function curLeg() { return (state.openCheckIn && state.openCheckIn.leg) || leg; }
+function fieldsFor(next) {
+  const c = state.config;
+  if (c.legs) { const lg = c.legs[curLeg()]; return (lg && lg.fields && lg.fields[next]) || []; }
+  return (c.fields && c.fields[next]) || [];
+}
+
+/* ---------- Render ---------- */
+function renderProfile() {
+  if (state.user.picture) $('avatar').src = state.user.picture; else $('avatar').classList.add('hidden');
+  $('empName').textContent = state.employee.fullName || state.user.name;
+  $('empCode').textContent = state.employee.code ? 'รหัส ' + state.employee.code : '';
+}
+
+function renderStatus() {
+  const open = state.openCheckIn;
+  const legs = state.config.legs;
+  if (legs) {
+    const k = curLeg();
+    $('legIn').classList.toggle('on', k === 'IN'); $('legOut').classList.toggle('on', k === 'OUT');
+    $('btnIn').innerHTML = LB().IN + `<small>${legs[k].label}</small>`;
+    $('btnOut').innerHTML = LB().OUT + `<small>${legs[k].label}</small>`;
+  }
+  $('statusDot').classList.toggle('on', !!open);
+  $('statusText').textContent = open
+    ? (legs ? `กำลังวิ่ง${(legs[open.leg] || {}).label || ''}` : 'กำลังทำงาน')
+    : (legs ? 'ยังไม่มีเที่ยวค้าง' : `ยังไม่ได้${LB().IN}`);
+  $('statusSub').textContent = open
+    ? `${open.label || LB().IN} ${open.date} ${open.time} น.` + (open.site ? ` · ${open.site}` : '') + (open.note ? ` · ${open.note}` : '')
+    : (legs ? `เลือกขาเข้า/ขาออก แล้วกด${LB().IN}` : `กด${LB().IN}เมื่อถึงสถานที่ทำงาน`);
+
+  const tl = $('timeline');
+  tl.innerHTML = '';
+  if (!state.today.length) tl.innerHTML = '<li class="muted">ยังไม่มีรายการ</li>';
+  state.today.forEach((r) => {
+    const li = document.createElement('li');
+    li.innerHTML = '<span class="tm"></span><span></span>';
+    li.children[0].textContent = r.time;
+    li.children[1].textContent = (r.label || (r.type === 'IN' ? LB().IN : LB().OUT))
+      + (r.site ? ` · ${r.site}` + (r.distance !== '' ? ` (${r.distance} ม.)` : '') : '') + (r.note ? ` · ${r.note}` : '');
+    tl.appendChild(li);
+  });
+  renderFields();
+  updateButtons();
+}
+
+/** ช่องกรอกข้อมูลเพิ่มเติม สำหรับปุ่มถัดไป (เช็คอิน หรือ เช็คเอาท์) */
+function renderFields() {
+  const next = state.openCheckIn ? 'OUT' : 'IN';
+  const list = fieldsFor(next);
+  const box = $('fields');
+  const keep = {};   // จำค่าที่กรอกไว้ ตอนสลับขา (เฉพาะเมื่อยังเป็นปุ่มเดิม ไม่ใช่หลังบันทึกแล้ว)
+  if (box.dataset.next === next) box.querySelectorAll('input').forEach((i) => { keep[i.id] = i.value; });
+  box.dataset.next = next;
+  box.innerHTML = '';
+  $('fieldsCard').classList.toggle('hidden', !list.length);
+  $('fieldsTitle').textContent = list.length ? `กรอกก่อนกด${LB()[next]}` : '';
+  list.forEach((f) => {
+    const lab = document.createElement('label');
+    lab.className = 'f'; lab.htmlFor = 'f_' + f.key; lab.textContent = f.label;
+    const inp = document.createElement('input');
+    inp.className = 'inp'; inp.id = 'f_' + f.key; inp.autocomplete = 'off';
+    inp.placeholder = f.placeholder || '';
+    if (f.type === 'int') { inp.inputMode = 'numeric'; inp.pattern = '[0-9]*'; }
+    if (f.type === 'plate' && state.config.vehicles.length) {
+      const dl = document.createElement('datalist'); dl.id = 'dl_' + f.key;
+      state.config.vehicles.forEach((v) => { const o = document.createElement('option'); o.value = v; dl.appendChild(o); });
+      box.appendChild(dl); inp.setAttribute('list', dl.id);
+      inp.placeholder = 'แตะเพื่อเลือกทะเบียน';
+    }
+    if (keep[inp.id]) inp.value = keep[inp.id];
+    inp.oninput = updateButtons;
+    box.appendChild(lab);
+    if (f.unit) {
+      const wrap = document.createElement('div'); wrap.className = 'unit';
+      const u = document.createElement('span'); u.textContent = f.unit;
+      wrap.append(inp, u); box.appendChild(wrap);
+    } else box.appendChild(inp);
+    if (f.key === 'to' && next === 'OUT' && state.openCheckIn.from) {
+      const h = document.createElement('div'); h.className = 'muted';
+      h.textContent = `จุดเริ่มต้น: ${state.openCheckIn.from}`;
+      box.appendChild(h);
+    }
+    if (f.key === 'odometer' && next === 'OUT' && state.openCheckIn.odometer != null) {
+      const h = document.createElement('div'); h.className = 'muted';
+      h.textContent = `ตอน${LB().IN}: ${state.openCheckIn.odometer.toLocaleString()}` + (state.openCheckIn.plate ? ` · ${state.openCheckIn.plate}` : '');
+      box.appendChild(h);
+    }
+  });
+}
+
+function fieldValues() {
+  const next = state.openCheckIn ? 'OUT' : 'IN';
+  const list = fieldsFor(next);
+  const out = {};
+  let ok = true;
+  list.forEach((f) => {
+    const v = ($('f_' + f.key) || {}).value || '';
+    out[f.key] = v.trim();
+    if (!out[f.key]) ok = false;
+  });
+  return { values: out, complete: ok };
+}
+
+function updateButtons() {
+  if (!state) return;
+  const open = !!state.openCheckIn;
+  const ready = (!!pos || !state.config.gps) && !busy && fieldValues().complete;
+  $('btnIn').disabled = !ready || open;
+  $('btnOut').disabled = !ready || !open;
+  $('btnIn').classList.toggle('primary', preferred === 'in' && !open);
+  $('btnOut').classList.toggle('primary', preferred === 'out' && open);
+}
+
+function tickClock() {
+  const now = new Date();
+  $('clock').textContent = now.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+  $('today').textContent = now.toLocaleDateString('th-TH', { weekday: 'short', day: 'numeric', month: 'short' });
+}
+
+/* ---------- Map & GPS ---------- */
+function dbg(t) {
+  if (!/debug=1/.test(location.href)) return;   // แสดงบรรทัดตรวจสอบเฉพาะเมื่อเปิดด้วย ?debug=1
+  let el = $('dbg');
+  if (!el) {
+    el = document.createElement('div'); el.id = 'dbg';
+    el.style.cssText = 'font-size:11px;color:#888;margin-top:6px;word-break:break-all';
+    if ($('geoDetail')) $('geoDetail').insertAdjacentElement('afterend', el); else document.body.appendChild(el);
+  }
+  el.textContent += (el.textContent ? ' | ' : '') + t;
+}
+function dbgPermission() {
+  dbg('sites=' + (state.sites ? state.sites.length : 'none') + ' leaflet=' + (window.L ? 'ok' : 'no') + ' geo=' + (navigator.geolocation ? 'yes' : 'no'));
+  try { navigator.permissions.query({ name: 'geolocation' }).then((r) => dbg('perm=' + r.state)).catch(() => {}); } catch (e) {}
+  // ถ้า 8 วินาทีแล้วยังเงียบ ลองขอตำแหน่งแบบครั้งเดียวอีกวิธี
+  setTimeout(() => {
+    if (pos) return;
+    dbg('no fix after 8s, trying getCurrentPosition');
+    navigator.geolocation.getCurrentPosition(onPosition, (e) => { dbg('gcp error ' + e.code + ' ' + e.message); geoError(e); },
+      { enableHighAccuracy: false, maximumAge: 60000, timeout: 15000 });
+  }, 8000);
+}
+
+function initMap() {
+  const s0 = (state.sites || [])[0];
+  map = L.map('map', { zoomControl: false, attributionControl: true }).setView(s0 ? [s0.lat, s0.lng] : [13.7563, 100.5018], 16);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
+  (state.sites || []).forEach((s) => {
+    L.circle([s.lat, s.lng], { radius: s.radius, color: '#06C755', weight: 2, fillOpacity: 0.12 }).addTo(map).bindTooltip(s.name);
+  });
+}
+
+let watchId = null;
+function startGeo(force) {
+  if (!navigator.geolocation) return geoError({ code: 0 });
+  if (watchId !== null) { if (!force) return; navigator.geolocation.clearWatch(watchId); }
+  setBadge('wait', 'กำลังหาตำแหน่ง…');
+  watchId = navigator.geolocation.watchPosition(onPosition, geoError, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
+}
+
+function onPosition(p) {
+  pos = { lat: p.coords.latitude, lng: p.coords.longitude, accuracy: p.coords.accuracy, time: p.timestamp || Date.now() };
+  const ll = [pos.lat, pos.lng];
+  const near = nearestSite();
+  if (map) {
+    try {
+      if (!userMarker) {
+        accCircle = L.circle(ll, { radius: pos.accuracy, color: '#3b82f6', weight: 1, fillOpacity: 0.1 }).addTo(map);
+        userMarker = L.circleMarker(ll, { radius: 7, color: '#fff', weight: 2, fillColor: '#3b82f6', fillOpacity: 1 }).addTo(map);
+      } else { userMarker.setLatLng(ll); accCircle.setLatLng(ll).setRadius(pos.accuracy); }
+      map.invalidateSize();
+      if (near) map.fitBounds(L.latLngBounds([ll, [near.lat, near.lng]]).pad(0.4), { maxZoom: 17 });
+      else map.setView(ll, 17);
+    } catch (e) { dbg('map draw error: ' + e.message); }
+  }
+
+  const acc = Math.round(pos.accuracy);
+  const geofence = state.config.geofence !== false;
+  if (pos.accuracy > MAX_ACCURACY_M) setBadge('bad', 'GPS ไม่แม่นยำ');
+  else if (!geofence) setBadge('ok', near && near.distance <= near.radius ? 'อยู่ในพื้นที่' : 'พร้อมบันทึก');
+  else if (!near) setBadge('bad', 'ไม่มีสถานที่ทำงาน');
+  else if (near.distance <= near.radius) setBadge('ok', 'อยู่ในพื้นที่');
+  else setBadge('bad', 'อยู่นอกพื้นที่');
+  $('geoDetail').textContent = near
+    ? `ห่างจาก ${near.name} ${fmtDist(near.distance)} (รัศมี ${near.radius} ม.) · ความแม่นยำ ±${acc} ม.`
+    : `ความแม่นยำ ±${acc} ม.`;
+  updateButtons();
+}
+
+function geoError(err) {
+  const msg = {
+    1: 'ไม่ได้รับอนุญาตให้เข้าถึงตำแหน่ง — เปิดสิทธิ์ Location ให้แอป LINE ในการตั้งค่าโทรศัพท์ แล้วลองใหม่',
+    2: 'หาตำแหน่งไม่ได้ — ตรวจสอบว่าเปิด GPS แล้ว',
+    3: 'หาตำแหน่งนานเกินไป — ลองออกไปที่โล่งแล้วกดอัปเดตตำแหน่ง',
+  }[err.code] || 'อุปกรณ์นี้ไม่รองรับการระบุตำแหน่ง';
+  if (!pos) { setBadge('bad', 'ไม่พบตำแหน่ง'); $('geoDetail').textContent = msg; }
+  updateButtons();
+}
+
+function nearestSite() {
+  if (!pos) return null;
+  return (state.sites || [])
+    .map((s) => ({ ...s, distance: haversine(pos.lat, pos.lng, s.lat, s.lng) }))
+    .sort((a, b) => a.distance - b.distance)[0] || null;
+}
+
+function freshPosition() {
+  if (pos && Date.now() - pos.time < MAX_FIX_AGE_MS) return Promise.resolve(pos);
+  return new Promise((resolve, reject) => {
+    navigator.geolocation.getCurrentPosition((p) => { onPosition(p); resolve(pos); }, reject,
+      { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 });
+  });
+}
+
+/* ---------- Submit เช็คอิน/เอาท์ ---------- */
+async function submit(action) {
+  if (busy) return;
+  const fv = fieldValues();
+  if (!fv.complete) return showError('กรุณากรอกข้อมูลให้ครบก่อน');
+  busy = true; updateButtons();
+  const btn = action === 'checkin' ? $('btnIn') : $('btnOut');
+  const label = btn.innerHTML;
+  btn.innerHTML = 'กำลังบันทึก…';
+  try {
+    let p = {};
+    if (state.config.gps) {
+      try { p = await freshPosition(); } catch (e) { geoError(e); showError('ไม่สามารถอ่านตำแหน่งปัจจุบันได้'); return; }
+    }
+    const extra = state.config.legs ? { leg: curLeg() } : {};
+    const res = await api(action, { lat: p.lat, lng: p.lng, accuracy: p.accuracy, posTime: p.time, fields: fv.values, ...extra });
+    if (!res) return;
+    showResult(res);
+    const st = await api('status');
+    if (st) { state = { ...state, ...st }; renderStatus(); }
+  } finally {
+    btn.innerHTML = label;
+    busy = false; updateButtons();
+  }
+}
+
+let lastResult = null;
+function showResult(r) {
+  lastResult = r;
+  const what = r.label || (r.type === 'IN' ? LB().IN : LB().OUT);
+  $('resIcon').className = 'icon ' + (r.passed ? 'ok' : 'bad');
+  $('resIcon').textContent = r.passed ? '✓' : '✕';
+  $('resTitle').textContent = r.passed ? `${what}สำเร็จ` : `${what}ไม่สำเร็จ`;
+  $('resSub').textContent = r.passed
+    ? `${r.time} น.` + (r.site ? ` · ${r.site}` + (r.distance !== '' ? ` (ห่าง ${r.distance} ม.)` : '') : '') + (r.hours !== '' ? ` · ${state.config.legs ? 'ใช้เวลา' : 'ทำงาน'} ${fmtHours(r.hours)}` : '')
+    : 'ระบบบันทึกความพยายามครั้งนี้ไว้แล้ว';
+  $('resExtra').textContent = (r.extraLines || []).join('\n');
+  const ul = $('resProblems'); ul.innerHTML = '';
+  (r.problems || []).forEach((t) => { const li = document.createElement('li'); li.textContent = t; ul.appendChild(li); });
+  $('resClose').textContent = r.passed && liff.isInClient() ? 'ตกลงและปิด' : 'ตกลง';
+  $('overlay').classList.remove('hidden');
+}
+
+function showError(message) {
+  lastResult = null;
+  $('resIcon').className = 'icon bad'; $('resIcon').textContent = '!';
+  $('resTitle').textContent = 'ทำรายการไม่ได้';
+  $('resSub').textContent = message;
+  $('resExtra').textContent = '';
+  $('resProblems').innerHTML = '';
+  $('resClose').textContent = 'ตกลง';
+  $('overlay').classList.remove('hidden');
+}
+
+async function onCloseResult() {
+  $('overlay').classList.add('hidden');
+  const r = lastResult;
+  if (!r || !r.passed || !liff.isInClient()) return;
+  let text;
+  if (r.reqId) {
+    text = `🧾 ส่ง${r.kind}\n${r.summary}\nเลขที่ ${r.reqId} · รออนุมัติ`;
+  } else {
+    const what = (r.type === 'IN' ? '✅ ' : '🏁 ') + (r.label || (r.type === 'IN' ? LB().IN : LB().OUT));
+    text = `${what} ${r.date} ${r.time} น.`
+      + (r.site ? `\n📍 ${r.site}` + (r.distance !== '' ? ` (ห่าง ${r.distance} ม. ±${r.accuracy} ม.)` : '') : `\n📍 ±${r.accuracy} ม.`)
+      + (r.hours !== '' ? `\n⏱ ${state.config.legs ? 'ใช้เวลา' : 'ทำงาน'} ${fmtHours(r.hours)}` : '')
+      + ((r.extraLines || []).length ? '\n' + r.extraLines.join('\n') : '');
+  }
+  try { await liff.sendMessages([{ type: 'text', text }]); } catch (e) { /* ไม่มีสิทธิ์ส่งข้อความ ไม่เป็นไร */ }
+  liff.closeWindow();
+}
+
+/* ---------- ใบเบิก ---------- */
+function showView(v) {
+  $('viewReq').classList.toggle('hidden', v !== 'req');
+  $('viewCheck').classList.toggle('hidden', v === 'req');
+  $('tabReq').classList.toggle('on', v === 'req');
+  $('tabCheck').classList.toggle('on', v !== 'req');
+  if (v !== 'req' && map) setTimeout(() => map.invalidateSize(), 50);
+}
+
+function setKind(k) {
+  reqKind = k;
+  $('kindAdv').classList.toggle('on', k === 'ADV');
+  $('kindRet').classList.toggle('on', k === 'RET');
+  $('slipHint').textContent = k === 'RET' ? '(บังคับ)' : '(ไม่บังคับ)';
+  const ret = k === 'RET';
+  // คืนเงิน: วันที่ = วันในสลิป (เลือกได้ทุกวัน) · เบี้ยเลี้ยง/ที่พัก กรอกเป็นจำนวน
+  $('dueLbl').innerHTML = ret ? 'วันที่คืนเงิน <span class="muted">(ตรงกับวันที่ในสลิป)</span>'
+    : 'ขอเบิกภายในวันที่ <span class="muted">(เฉพาะวันพุธ / ศุกร์)</span>';
+  $('advDays').classList.toggle('hidden', ret);
+  $('retDaysBox').classList.toggle('hidden', !ret);
+  $('advNights').classList.toggle('hidden', ret);
+  if (!ret && rq.due && !dueAllowed(rq.due)) rq.due = '';
+  $('btnReq').textContent = ret ? 'ส่งคืน' : 'ส่งเบิก';
+  renderReqForm();
+}
+function dueAllowed(s) {
+  if (reqKind === 'RET') return true;
+  const w = pYmd(s).getDay(); return (w === 3 || w === 5) && s >= ymd(new Date());
+}
+
+function renderReq() {
+  const ul = $('reqList'); ul.innerHTML = '';
+  const list = state.requisitions || [];
+  if (!list.length) ul.innerHTML = '<li class="muted">ยังไม่มีรายการ</li>';
+  list.forEach((q) => {
+    const li = document.createElement('li');
+    li.innerHTML = '<span class="tm"></span><span></span><span class="pill"></span>';
+    li.children[0].textContent = q.date.split(' ')[0];
+    li.children[1].textContent = `${q.kind} · ${q.summary}`;
+    li.children[2].textContent = q.status;
+    li.children[2].classList.add(q.status === 'อนุมัติ' ? 'o' : q.status === 'ไม่อนุมัติ' ? 'n' : 'w');
+    ul.appendChild(li);
+  });
+}
+
+/* ---------- ใบเบิก: ปฏิทิน + เบี้ยเลี้ยง + ที่พัก ---------- */
+const REQ_MAX_DAYS = 62;
+const TH_DOW = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'];
+const ymd = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+const pYmd = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const addDays = (s, n) => { const d = pYmd(s); d.setDate(d.getDate() + n); return ymd(d); };
+const daysBetween = (a, b) => Math.round((pYmd(b) - pYmd(a)) / 864e5) + 1;   // นับรวมวันแรกและวันสุดท้าย
+const thDate = (s, opt) => pYmd(s).toLocaleDateString('th-TH', opt || { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+const rq = { due: '', from: '', to: '', picked: new Set() };
+let cal = null;
+
+function openCal(o) {
+  cal = o;
+  const base = pYmd(o.value || o.start || ymd(new Date()));
+  cal.y = base.getFullYear(); cal.m = base.getMonth();
+  $('calHint').textContent = o.hint || '';
+  drawCal();
+  $('calOverlay').classList.remove('hidden');
+}
+function drawCal() {
+  const first = new Date(cal.y, cal.m, 1);
+  $('calTitle').textContent = first.toLocaleDateString('th-TH', { month: 'long', year: 'numeric' });
+  const g = $('calGrid'); g.innerHTML = '';
+  TH_DOW.forEach((t) => { const s = document.createElement('span'); s.className = 'dow'; s.textContent = t; g.appendChild(s); });
+  for (let i = 0; i < first.getDay(); i++) g.appendChild(document.createElement('span'));
+  const today = ymd(new Date());
+  const n = new Date(cal.y, cal.m + 1, 0).getDate();
+  for (let d = 1; d <= n; d++) {
+    const s = ymd(new Date(cal.y, cal.m, d));
+    const b = document.createElement('button');
+    b.textContent = d;
+    b.disabled = !cal.allow(s);
+    if (s === today) b.classList.add('today');
+    if (s === cal.value) b.classList.add('sel');
+    b.onclick = () => { $('calOverlay').classList.add('hidden'); cal.onPick(s); };
+    g.appendChild(b);
+  }
+}
+function setupReqForm() {
+  $('calPrev').onclick = () => { cal.m--; if (cal.m < 0) { cal.m = 11; cal.y--; } drawCal(); };
+  $('calNext').onclick = () => { cal.m++; if (cal.m > 11) { cal.m = 0; cal.y++; } drawCal(); };
+  $('calClose').onclick = () => $('calOverlay').classList.add('hidden');
+  $('dueBtn').onclick = () => openCal({ value: rq.due,
+    hint: reqKind === 'RET' ? 'เลือกวันเดียวกับวันที่ในสลิปคืนเงิน' : 'เลือกได้เฉพาะวันพุธและวันศุกร์',
+    allow: dueAllowed,
+    onPick: (s) => { rq.due = s; renderReqForm(); } });
+  $('fromBtn').onclick = () => openCal({ value: rq.from, hint: 'วันเริ่มต้นเบี้ยเลี้ยง', allow: () => true,
+    onPick: (s) => { rq.from = s; if (rq.to && (rq.to < s || daysBetween(s, rq.to) > REQ_MAX_DAYS)) rq.to = ''; renderReqForm(); } });
+  $('toBtn').onclick = () => {
+    if (!rq.from) return showError('กรุณาเลือกวันเริ่มต้นก่อน');
+    openCal({ value: rq.to, start: rq.from, hint: `วันสิ้นสุดเบี้ยเลี้ยง (ตั้งแต่ ${thDate(rq.from)})`,
+      allow: (s) => s >= rq.from && daysBetween(rq.from, s) <= REQ_MAX_DAYS,
+      onPick: (s) => { rq.to = s; renderReqForm(); } });
+  };
+  $('nights').oninput = renderReqForm;
+  renderReqForm();
+}
+function setPick(id, v, ph) { const b = $(id); b.textContent = v ? thDate(v) : ph; b.classList.toggle('on', !!v); }
+/** คืนที่พักได้: คืนของวันเริ่มต้น ถึง คืนก่อนวันสิ้นสุด */
+function nightDates() {
+  const out = [];
+  if (rq.from && rq.to) for (let s = rq.from; s < rq.to; s = addDays(s, 1)) out.push(s);
+  return out;
+}
+function renderReqForm() {
+  setPick('dueBtn', rq.due, 'แตะเพื่อเลือกวัน');
+  setPick('fromBtn', rq.from, 'วันเริ่มต้น');
+  setPick('toBtn', rq.to, 'วันสิ้นสุด');
+  $('daysInfo').innerHTML = rq.from && rq.to
+    ? `รวมเบี้ยเลี้ยง <b>${daysBetween(rq.from, rq.to)} วัน</b>`
+    : 'เลือกวันเริ่มต้นและวันสิ้นสุด ระบบคำนวณจำนวนวันให้';
+  const list = nightDates();
+  const n = parseInt($('nights').value, 10) || 0;
+  [...rq.picked].forEach((s) => { if (!list.includes(s)) rq.picked.delete(s); });
+  while (rq.picked.size > n) rq.picked.delete([...rq.picked].sort().pop());
+  const box = $('nightList'); box.innerHTML = '';
+  if (!n) { $('nightsInfo').textContent = 'ไม่เบิกค่าที่พัก เว้นว่างหรือใส่ 0'; return; }
+  if (!list.length) { $('nightsInfo').textContent = 'เลือกวันเริ่มต้น / วันสิ้นสุดของเบี้ยเลี้ยงก่อน แล้วเลือกคืนที่พัก'; return; }
+  if (n > list.length) { $('nightsInfo').textContent = `ช่วงนี้มีที่พักได้สูงสุด ${list.length} คืน`; return; }
+  $('nightsInfo').innerHTML = `เลือกคืนที่เบิกค่าที่พัก <b>${rq.picked.size}/${n} คืน</b>`;
+  list.forEach((s) => {
+    const on = rq.picked.has(s), full = rq.picked.size >= n;
+    const lab = document.createElement('label');
+    lab.className = 'night' + (on ? ' on' : full ? ' off' : '');
+    const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = on; cb.disabled = !on && full;
+    cb.onchange = () => { if (cb.checked) rq.picked.add(s); else rq.picked.delete(s); renderReqForm(); };
+    const txt = document.createElement('span');
+    txt.textContent = `คืน ${thDate(s, { weekday: 'short', day: 'numeric', month: 'short' })} → ${thDate(addDays(s, 1), { weekday: 'short', day: 'numeric', month: 'short' })}`;
+    lab.append(cb, txt); box.appendChild(lab);
+  });
+}
+/** ย่อรูปให้ด้านยาวไม่เกิน 1600px แล้วแปลงเป็น JPEG (ไฟล์เล็ก ส่งเร็ว) */
+const MAX_SLIPS = 5;
+function onSlip(e) {
+  const files = [...(e.target.files || [])];
+  e.target.value = '';   // เลือกรูปเดิมซ้ำได้ / กดเพิ่มรูปต่อได้
+  const room = MAX_SLIPS - slips.length;
+  if (files.length > room) showError(`แนบสลิปได้สูงสุด ${MAX_SLIPS} รูป`);
+  files.slice(0, Math.max(0, room)).forEach((file) => {
+    const img = new Image();
+    img.onload = () => {
+      const scale = Math.min(1, 1600 / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      if (slips.length < MAX_SLIPS) slips.push(c.toDataURL('image/jpeg', 0.8));
+      URL.revokeObjectURL(img.src);
+      renderSlips();
+    };
+    img.onerror = () => showError('อ่านรูปไม่ได้ กรุณาเลือกรูปอื่น');
+    img.src = URL.createObjectURL(file);
+  });
+}
+function renderSlips() {
+  const box = $('slipList'); box.innerHTML = '';
+  slips.forEach((url, i) => {
+    const w = document.createElement('div'); w.className = 'thumb';
+    const im = document.createElement('img'); im.src = url; im.alt = '';
+    const x = document.createElement('button'); x.type = 'button'; x.textContent = '×'; x.setAttribute('aria-label', 'ลบรูป');
+    x.onclick = () => { slips.splice(i, 1); renderSlips(); };
+    w.append(im, x); box.appendChild(w);
+  });
+  $('slipAdd').classList.toggle('hidden', slips.length >= MAX_SLIPS);
+  $('slipCount').textContent = slips.length ? `${slips.length}/${MAX_SLIPS} รูป` : '';
+}
+
+async function submitReq() {
+  if (busy) return;
+  const n = parseInt($('nights').value, 10) || 0;
+  const place = $('reqPlace').value.trim();
+  if (!reqKind) return showError('กรุณาเลือกประเภท');
+  const ret = reqKind === 'RET';
+  const label = ret ? 'ส่งคืน' : 'ส่งเบิก';
+  let payload;
+  if (ret) {
+    const dRaw = $('retDays').value.trim(), nRaw = $('nights').value.trim();
+    if (!rq.due) return showError('กรุณาเลือกวันที่คืนเงิน (ตรงกับวันที่ในสลิป)');
+    if (!/^\d*$/.test(dRaw) || !/^\d*$/.test(nRaw)) return showError('จำนวนวัน / คืน ต้องเป็นตัวเลขจำนวนเต็ม');
+    const d = parseInt(dRaw, 10) || 0;
+    if (d > REQ_MAX_DAYS) return showError(`เบี้ยเลี้ยงไม่เกิน ${REQ_MAX_DAYS} วันต่อใบ`);
+    payload = { kind: 'RET', dueDate: rq.due, days: d, nights: n };
+  } else {
+    if (!rq.due) return showError('กรุณาเลือกวันที่ขอเบิก (วันพุธหรือวันศุกร์)');
+    if (!rq.from || !rq.to) return showError('กรุณาเลือกวันเริ่มต้นและวันสิ้นสุดของเบี้ยเลี้ยง');
+    if (n > nightDates().length) return showError(`ช่วงเบี้ยเลี้ยงนี้มีที่พักได้สูงสุด ${nightDates().length} คืน`);
+    if (rq.picked.size !== n) return showError(`กรุณาเลือกคืนที่เบิกค่าที่พักให้ครบ ${n} คืน`);
+    payload = { kind: 'ADV', dueDate: rq.due, allowFrom: rq.from, allowTo: rq.to, nights: n, nightDates: [...rq.picked].sort() };
+  }
+  if (!place) return showError('กรุณากรอกสถานที่ปฏิบัติงาน');
+  if (ret && !slips.length) return showError('การคืน/เคลียร์เงิน ต้องแนบสลิปหรือใบเสร็จ');
+  busy = true;
+  const btn = $('btnReq'); btn.disabled = true; btn.textContent = 'กำลังส่ง…';
+  try {
+    const res = await api('reqSubmit', Object.assign(payload, { place, slips: slips.map((u) => u.split(',')[1]) }));
+    if (!res) return;
+    state.requisitions = res.requisitions; renderReq();
+    rq.due = rq.from = rq.to = ''; rq.picked.clear();
+    $('nights').value = ''; $('retDays').value = ''; $('reqPlace').value = ''; slips = []; renderSlips(); renderReqForm();
+    lastResult = { passed: true, reqId: res.id, kind: res.kind, summary: res.summary };
+    $('resIcon').className = 'icon ok'; $('resIcon').textContent = '✓';
+    $('resTitle').textContent = ret ? 'ส่งคืนแล้ว' : 'ส่งเบิกแล้ว';
+    $('resSub').textContent = `${res.kind} · เลขที่ ${res.id}`;
+    $('resExtra').textContent = res.summary.split(' · ').join('\n') + '\n\nรอแอดมินอนุมัติ ระบบจะแจ้งผลในแชทนี้';
+    $('resProblems').innerHTML = '';
+    $('resClose').textContent = liff.isInClient() ? 'ตกลงและปิด' : 'ตกลง';
+    $('overlay').classList.remove('hidden');
+  } finally {
+    busy = false; btn.disabled = false; btn.textContent = label;
+  }
+}
+/* ---------- Utils ---------- */
+function block(title, msg) {
+  $('loading').classList.add('hidden'); $('app').classList.add('hidden');
+  $('blocked').classList.remove('hidden');
+  $('blockedTitle').textContent = title; $('blockedMsg').textContent = msg;
+}
+function setBadge(kind, text) { const b = $('geoBadge'); b.className = 'badge ' + kind; b.textContent = text; }
+function fmtDist(m) { return m >= 1000 ? (m / 1000).toFixed(1) + ' กม.' : Math.round(m) + ' ม.'; }
+function fmtHours(h) { const m = Math.round(h * 60); return `${Math.floor(m / 60)} ชม. ${m % 60} นาที`; }
+function haversine(lat1, lng1, lat2, lng2) {
+  const R = 6371000, rad = Math.PI / 180;
+  const a = Math.sin((lat2 - lat1) * rad / 2) ** 2 +
+    Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin((lng2 - lng1) * rad / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(a));
+}
+
+main();
+</script>
+</body>
+</html>
