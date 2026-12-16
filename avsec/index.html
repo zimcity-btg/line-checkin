@@ -56,6 +56,11 @@
     .done { background: #e6f9ee; color: var(--green-dark); border-radius: 12px; padding: 10px 12px; font-weight: 600; margin-top: 10px; }
     .btn { display: block; width: 100%; border: 0; border-radius: 14px; padding: 16px 8px; font: inherit; font-size: 17px; font-weight: 700; cursor: pointer; color: #fff; background: var(--navy); margin-top: 14px; }
     .btn.green { background: var(--green); }
+    .btn.red { background: var(--red); }
+    .leghead { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+    .leg { font-size: 13px; font-weight: 700; padding: 3px 10px; border-radius: 999px; color: #fff; background: #0F766E; }
+    .leg.OUT { background: var(--navy); }
+    .slots .lg { font-size: 11px; font-weight: 700; color: #0F766E; } .slots .lg.OUT { color: var(--navy); }
     .btn:disabled { background: #cfd4da; cursor: not-allowed; }
 
     table.today { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 6px; }
@@ -96,11 +101,6 @@
       <div class="clock"><div class="t" id="clock">--:--</div><div class="muted" id="today"></div></div>
     </section>
 
-    <nav class="tabs">
-      <button id="tabSign">✍️ ลายเซ็นพนักงาน</button>
-      <button id="tabCount">👥 จำนวนผู้โดยสาร</button>
-    </nav>
-
     <!-- ===== เลือกเที่ยว ===== -->
     <section class="card">
       <label class="f" for="car">คันที่</label>
@@ -111,42 +111,58 @@
         <button id="dToday"></button>
         <button id="dYesterday"></button>
       </div>
-      <label class="f">ช่วงเวลา</label>
+      <label class="f">เที่ยว</label>
       <div class="slots" id="slots"></div>
     </section>
 
-    <!-- ===== ลายเซ็น ===== -->
-    <section class="card" id="viewSign">
-      <div id="signForm">
-        <label class="f" for="pax">ชื่อพนักงานที่ขึ้นรถคนแรก</label>
-        <input class="inp" id="pax" maxlength="60" placeholder="ชื่อ-นามสกุล" autocomplete="off">
-        <label class="f">ลายเซ็น</label>
-        <div class="pad-wrap">
-          <canvas id="pad"></canvas>
-          <div class="pad-line"></div>
-          <div class="pad-hint" id="padHint">เซ็นชื่อด้วยนิ้วในกรอบนี้</div>
+    <!-- ===== เริ่มเที่ยว ===== -->
+    <section class="card" id="viewStart">
+      <div class="leghead"><span class="leg" id="legS"></span><strong id="titleS"></strong></div>
+      <label class="f" for="route">สายที่วิ่ง</label>
+      <select class="inp" id="route"></select>
+      <div id="countBoxS" class="hidden">
+        <label class="f" for="countS">จำนวนผู้โดยสาร (ขาออก)</label>
+        <div class="stepper">
+          <button data-bump="countS" data-d="-1" aria-label="ลด">−</button>
+          <input class="inp" id="countS" inputmode="numeric" pattern="[0-9]*" placeholder="0" autocomplete="off">
+          <button data-bump="countS" data-d="1" aria-label="เพิ่ม">+</button>
         </div>
-        <div class="row">
-          <span class="muted">ส่งมือถือให้พนักงานเซ็น แล้วกดบันทึก</span>
-          <button class="link" id="padClear">ล้างลายเซ็น</button>
-        </div>
-        <button class="btn" id="btnSign" disabled>บันทึกลายเซ็น</button>
       </div>
-      <div class="done hidden" id="signDone"></div>
+      <label class="f" for="pax">ชื่อพนักงานที่ขึ้นรถคนแรก</label>
+      <input class="inp" id="pax" maxlength="60" placeholder="ชื่อ-นามสกุล" autocomplete="off">
+      <label class="f">ลายเซ็นพนักงานที่ขึ้นรถคนแรก</label>
+      <div class="pad-wrap">
+        <canvas id="pad"></canvas>
+        <div class="pad-line"></div>
+        <div class="pad-hint" id="padHint">เซ็นชื่อด้วยนิ้วในกรอบนี้</div>
+      </div>
+      <div class="row">
+        <span class="muted">ส่งมือถือให้พนักงานเซ็น แล้วกดเริ่มเที่ยว</span>
+        <button class="link" id="padClear">ล้างลายเซ็น</button>
+      </div>
+      <button class="btn green" id="btnStart" disabled>▶ เริ่มเที่ยว</button>
     </section>
 
-    <!-- ===== จำนวนผู้โดยสาร ===== -->
-    <section class="card hidden" id="viewCount">
-      <label class="f" for="count">จำนวนคน/เที่ยว</label>
-      <div class="stepper">
-        <button id="minus" aria-label="ลด">−</button>
-        <input class="inp" id="count" inputmode="numeric" pattern="[0-9]*" placeholder="0" autocomplete="off">
-        <button id="plus" aria-label="เพิ่ม">+</button>
+    <!-- ===== จบเที่ยว ===== -->
+    <section class="card hidden" id="viewEnd">
+      <div class="leghead"><span class="leg" id="legE"></span><strong id="titleE"></strong></div>
+      <div class="done" id="startInfo"></div>
+      <div id="countBoxE" class="hidden">
+        <label class="f" for="countE">จำนวนผู้โดยสาร (ขาเข้า)</label>
+        <div class="stepper">
+          <button data-bump="countE" data-d="-1" aria-label="ลด">−</button>
+          <input class="inp" id="countE" inputmode="numeric" pattern="[0-9]*" placeholder="0" autocomplete="off">
+          <button data-bump="countE" data-d="1" aria-label="เพิ่ม">+</button>
+        </div>
       </div>
-      <div class="done hidden" id="countDone"></div>
-      <button class="btn green" id="btnCount" disabled>บันทึกจำนวนผู้โดยสาร</button>
+      <button class="btn red" id="btnEnd" disabled>■ จบเที่ยว</button>
     </section>
 
+    <!-- ===== จบแล้ว ===== -->
+    <section class="card hidden" id="viewDone">
+      <div class="leghead"><span class="leg" id="legD"></span><strong id="titleD"></strong></div>
+      <div class="done" id="doneInfo"></div>
+    </section>
     <section class="card">
       <strong id="sumTitle">สรุปเที่ยวของวันนี้</strong>
       <table class="today" id="sumTable"></table>
@@ -171,15 +187,18 @@
 const LIFF_ID = '2013087909-1rZqTErE';
 const API_URL = 'https://script.google.com/macros/s/AKfycbxFAcmSt5yOvylJ5kHjeT9_b-a2tiBqxSccOSzB960Jx-DuaV4NJG_k8XtBsQbk-zWg/exec';
 /* ============================================================================= */
-const VERSION = 'avsec-2';
+const VERSION = 'avsec-3';
 const DEBUG = /debug=1/.test(location.href);
 function dbg(t) { if (!DEBUG) return; const d = document.getElementById('dbg'); d.classList.remove('hidden'); d.textContent += (d.textContent ? ' | ' : '') + t; }
 window.addEventListener('error', (e) => dbg('JS error: ' + e.message));
 window.addEventListener('unhandledrejection', (e) => dbg('Promise error: ' + (e.reason && e.reason.message || e.reason)));
 
 const $ = (id) => document.getElementById(id);
-let state = null, page = 'sign', sel = { car: '', date: '', slot: '' }, busy = false, pos = null;
+let state = null, sel = { car: '', date: '', slot: '' }, busy = false, pos = null;
+// rich menu: ?page=in (ขาเข้า) / ?page=out (ขาออก) → เลือกเที่ยวของขานั้นให้ก่อน
+const PAGE_LEG = { in: 'IN', out: 'OUT' }[new URLSearchParams(location.search).get('page')] || '';
 let strokes = 0, ctx = null, drawing = false, last = null;
+const LEG = { IN: 'ขาเข้า', OUT: 'ขาออก' };
 
 async function main() {
   try {
@@ -188,7 +207,6 @@ async function main() {
   } catch (e) {
     return block('เปิดแอปไม่สำเร็จ', 'LIFF init error: ' + e.message);
   }
-  page = new URLSearchParams(location.search).get('page') === 'count' ? 'count' : 'sign';
   tickClock(); setInterval(tickClock, 1000);
 
   const res = await api('status');
@@ -206,7 +224,6 @@ async function main() {
   $('empName').textContent = state.employee.fullName || state.user.name;
   $('empCode').textContent = state.employee.code ? 'รหัส ' + state.employee.code : '';
 
-  // คันที่: จำค่าล่าสุดไว้ในเครื่อง
   const carSel = $('car');
   state.cars.forEach((c) => { const o = document.createElement('option'); o.value = c.no; o.textContent = `คันที่ ${c.no} · ${c.plate}`; carSel.appendChild(o); });
   let saved = ''; try { saved = localStorage.getItem('avsec_car') || ''; } catch (_) {}
@@ -214,28 +231,30 @@ async function main() {
   carSel.value = sel.car;
   carSel.onchange = () => { sel.car = carSel.value; try { localStorage.setItem('avsec_car', sel.car); } catch (_) {} pickDefaultSlot(); render(); };
 
+  const rs = $('route');
+  rs.innerHTML = '<option value="">— เลือกสาย —</option>';
+  state.routes.forEach((r) => { const o = document.createElement('option'); o.value = r; o.textContent = r; rs.appendChild(o); });
+  rs.onchange = updateButtons;
+
   $('dToday').textContent = 'วันนี้ ' + ddmm(state.today);
   $('dYesterday').textContent = 'เมื่อวาน ' + ddmm(state.yesterday);
   $('dToday').onclick = () => { sel.date = state.today; pickDefaultSlot(); render(); };
   $('dYesterday').onclick = () => { sel.date = state.yesterday; pickDefaultSlot(); render(); };
   sel.date = state.today;
-  // หลังเที่ยงคืน ก่อนตี 2 → น่าจะบันทึกเที่ยวดึกของเมื่อวาน
   if (new Date().getHours() < 2) sel.date = state.yesterday;
   pickDefaultSlot();
 
-  $('tabSign').onclick = () => setPage('sign');
-  $('tabCount').onclick = () => setPage('count');
   initPad();
   $('pax').oninput = updateButtons;
   $('padClear').onclick = clearPad;
-  $('btnSign').onclick = submitSign;
-  $('minus').onclick = () => bump(-1);
-  $('plus').onclick = () => bump(1);
-  $('count').oninput = updateButtons;
-  $('btnCount').onclick = submitCount;
+  $('btnStart').onclick = submitStart;
+  $('btnEnd').onclick = submitEnd;
+  document.querySelectorAll('[data-bump]').forEach((b) => { b.onclick = () => bump(b.dataset.bump, +b.dataset.d); });
+  $('countS').oninput = updateButtons;
+  $('countE').oninput = updateButtons;
   $('resClose').onclick = () => $('overlay').classList.add('hidden');
 
-  setPage(page);
+  render();
   locate(false);
 }
 
@@ -263,28 +282,24 @@ async function api(action, data = {}) {
 
 /* ---------- เลือกเที่ยว ---------- */
 const car = () => state.cars.find((c) => c.no === sel.car);
-const key = (slot) => `${sel.date}|${sel.car}|${slot}`;
-const trip = (slot) => state.trips[key(slot || sel.slot)] || null;
+const slot = () => car().slots.find((s) => s.label === sel.slot);
+const key = (lb) => `${sel.date}|${sel.car}|${lb}`;
+const trip = (lb) => state.trips[key(lb || sel.slot)] || null;
+const started = (t) => !!(t && (t.startAt || t.passenger));
+const ended = (t) => !!(t && t.endAt);
 const minutesOf = (hm) => { const m = /^(\d{1,2}):(\d{2})$/.exec(hm || ''); return m ? +m[1] * 60 + +m[2] : null; };
 
-/** วันนี้ → ช่วงเวลาที่ใกล้เวลาปัจจุบันที่สุด / เมื่อวาน → เที่ยวสุดท้าย */
+/** เที่ยวที่เริ่มแล้วยังไม่จบ → เลือกอันนั้น / วันนี้ → ใกล้เวลาปัจจุบัน / เมื่อวาน → เที่ยวสุดท้าย */
 function pickDefaultSlot() {
-  const slots = car().slots;
+  const all = car().slots;
+  const slots = PAGE_LEG && all.some((s) => s.leg === PAGE_LEG) ? all.filter((s) => s.leg === PAGE_LEG) : all;
+  const open = slots.find((s) => { const t = trip(s.label); return started(t) && !ended(t); });
+  if (open) { sel.slot = open.label; return; }
   if (sel.date !== state.today) { sel.slot = slots[slots.length - 1].label; return; }
   const now = new Date(), nm = now.getHours() * 60 + now.getMinutes();
   let best = slots[0], bestD = Infinity;
   slots.forEach((s) => { const m = minutesOf(s.time); if (m === null) return; const d = Math.abs(nm - m); if (d < bestD) { bestD = d; best = s; } });
   sel.slot = best.label;
-}
-
-function setPage(p) {
-  page = p;
-  $('tabSign').classList.toggle('on', p === 'sign');
-  $('tabCount').classList.toggle('on', p === 'count');
-  $('viewSign').classList.toggle('hidden', p !== 'sign');
-  $('viewCount').classList.toggle('hidden', p !== 'count');
-  render();
-  if (p === 'sign') sizePad();
 }
 
 function render() {
@@ -299,29 +314,38 @@ function render() {
     const t = trip(s.label);
     const b = document.createElement('button');
     b.className = s.label === sel.slot ? 'on' : '';
-    b.innerHTML = '<span class="tm"></span><span class="lb"></span><span class="st"></span>';
-    b.children[0].textContent = s.time.replace(':', '.') + ' น.';
-    b.children[1].textContent = s.label;
-    const sig = t && t.passenger ? '✍️✓' : '✍️–';
-    const cnt = t && t.count != null ? `👥${t.count}` : '👥–';
-    b.children[2].textContent = `${sig}  ${cnt}`;
-    b.children[2].className = 'st ' + (t && t.passenger && t.count != null ? 'ok' : 'no');
+    b.innerHTML = '<span class="lg"></span> <span class="tm"></span><span class="lb"></span><span class="st"></span>';
+    b.children[0].textContent = LEG[s.leg]; b.children[0].className = 'lg ' + s.leg;
+    b.children[1].textContent = s.time.replace(':', '.') + ' น.';
+    b.children[2].textContent = s.label;
+    const st = ended(t) ? `✓ จบแล้ว${t.count != null ? ' · ' + t.count + ' คน' : ''}` : started(t) ? `▶ กำลังวิ่ง (${t.startAt})` : 'ยังไม่เริ่ม';
+    b.children[3].textContent = st;
+    b.children[3].className = 'st ' + (ended(t) ? 'ok' : 'no');
     b.onclick = () => { sel.slot = s.label; render(); };
     box.appendChild(b);
   });
 
-  const t = trip();
-  // ลายเซ็น
-  const signed = !!(t && t.passenger);
-  $('signForm').classList.toggle('hidden', signed);
-  $('signDone').classList.toggle('hidden', !signed);
-  if (signed) $('signDone').textContent = `✓ ${sel.slot} เซ็นแล้วโดย ${t.passenger} (${t.signedAt} น.)`;
-  // จำนวน
-  const has = t && t.count != null;
-  $('countDone').classList.toggle('hidden', !has);
-  if (has) $('countDone').textContent = `✓ บันทึกแล้ว ${t.count} คน (${t.countAt} น.) — กรอกใหม่เพื่อแก้ไข`;
-  $('btnCount').textContent = has ? 'แก้ไขจำนวนผู้โดยสาร' : 'บันทึกจำนวนผู้โดยสาร';
+  const s = slot(), t = trip();
+  const view = ended(t) ? 'Done' : started(t) ? 'End' : 'Start';
+  ['Start', 'End', 'Done'].forEach((v) => $('view' + v).classList.toggle('hidden', v !== view));
+  const title = `${s.label} ${s.time.replace(':', '.')} น.`;
+  ['S', 'E', 'D'].forEach((k) => { $('leg' + k).textContent = LEG[s.leg]; $('leg' + k).className = 'leg ' + s.leg; $('title' + k).textContent = title; });
 
+  if (view === 'Start') {
+    $('countBoxS').classList.toggle('hidden', s.leg !== 'OUT');
+    if (!$('route').value && state.routes.includes(c.route)) $('route').value = c.route;
+    sizePad();
+  } else {
+    const info = `เริ่ม ${t.startAt} น.${t.route ? ' · ' + t.route : ''}\nคนแรก: ${t.passenger || '-'}` +
+      (t.count != null ? `\nผู้โดยสาร ${t.count} คน` : '');
+    if (view === 'End') {
+      $('startInfo').textContent = info;
+      $('countBoxE').classList.toggle('hidden', s.leg !== 'IN');
+    } else {
+      $('doneInfo').textContent = info + `\nจบ ${t.endAt} น.`;
+    }
+  }
+  $('startInfo').style.whiteSpace = $('doneInfo').style.whiteSpace = 'pre-line';
   renderSummary();
   updateButtons();
 }
@@ -335,20 +359,23 @@ function renderSummary() {
     const tr = document.createElement('tr');
     tr.innerHTML = '<td></td><td></td>';
     tr.children[0].textContent = s.time.replace(':', '.');
-    tr.children[1].textContent = `${s.label} · ` + (t ? `${t.passenger ? 'คนแรก ' + t.passenger : 'ยังไม่มีลายเซ็น'} · ${t.count != null ? t.count + ' คน' : 'ยังไม่กรอกจำนวน'}` : 'ยังไม่บันทึก');
+    tr.children[1].textContent = `${LEG[s.leg]} · ${s.label} · ` + (!started(t) ? 'ยังไม่เริ่ม'
+      : `${t.startAt}–${t.endAt || '…'} · คนแรก ${t.passenger || '-'} · ${t.count != null ? t.count + ' คน' : 'ยังไม่มีจำนวน'}`);
     tb.appendChild(tr);
   });
 }
 
 function updateButtons() {
   if (!state) return;
-  $('btnSign').disabled = busy || !$('pax').value.trim() || strokes < 1;
-  $('btnCount').disabled = busy || !/^\d+$/.test($('count').value.trim());
+  const s = slot();
+  const num = (id) => /^\d+$/.test($(id).value.trim());
+  $('btnStart').disabled = busy || !$('route').value || !$('pax').value.trim() || strokes < 1 || (s.leg === 'OUT' && !num('countS'));
+  $('btnEnd').disabled = busy || (s.leg === 'IN' && !num('countE'));
 }
 
-function bump(d) {
-  const n = Math.max(0, Math.min(state.config.maxCount || 200, (parseInt($('count').value, 10) || 0) + d));
-  $('count').value = String(n);
+function bump(id, d) {
+  const n = Math.max(0, Math.min(state.config.maxCount || 200, (parseInt($(id).value, 10) || 0) + d));
+  $(id).value = String(n);
   updateButtons();
 }
 
@@ -369,11 +396,13 @@ function initPad() {
   window.addEventListener('resize', () => { if (!strokes) sizePad(); });
 }
 
-function sizePad() {
+/** ปรับขนาด canvas (ล้างลายเซ็นเฉพาะตอนขนาดเปลี่ยน หรือสั่ง force) */
+function sizePad(force) {
   const cv = $('pad');
   const w = cv.clientWidth, h = cv.clientHeight;
   if (!w) return;
   const dpr = window.devicePixelRatio || 1;
+  if (!force && strokes && cv.width === Math.round(w * dpr)) return;
   cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.lineWidth = 2.6; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#0b1f5c'; ctx.fillStyle = '#0b1f5c';
@@ -382,9 +411,8 @@ function sizePad() {
 }
 
 function dot(q) { ctx.beginPath(); ctx.arc(q.x, q.y, 1.3, 0, Math.PI * 2); ctx.fill(); }
-function clearPad() { sizePad(); }
+function clearPad() { sizePad(true); }
 
-/** ย่อเป็นกว้าง 600px พื้นขาว แล้วส่งเป็น PNG base64 */
 function signatureData() {
   const cv = $('pad');
   const out = document.createElement('canvas');
@@ -394,7 +422,6 @@ function signatureData() {
   o.drawImage(cv, 0, 0, out.width, out.height);
   return out.toDataURL('image/png').split(',')[1];
 }
-
 /* ---------- ตำแหน่ง (เก็บเป็นหลักฐานประกอบ ไม่บังคับ) ---------- */
 function locate(wait) {
   return new Promise((resolve) => {
@@ -411,39 +438,48 @@ function locate(wait) {
 }
 
 /* ---------- ส่งข้อมูล ---------- */
-async function submitSign() {
+async function submitStart() {
   if (busy) return;
   busy = true; updateButtons();
-  $('btnSign').textContent = 'กำลังบันทึก…';
+  $('btnStart').textContent = 'กำลังบันทึก…';
   const g = await locate(true);
-  const res = await api('sign', {
-    car: sel.car, date: sel.date, slot: sel.slot, passenger: $('pax').value.trim(), signature: signatureData(),
+  const s = slot();
+  const res = await api('start', {
+    car: sel.car, date: sel.date, slot: sel.slot, route: $('route').value, passenger: $('pax').value.trim(), signature: signatureData(),
+    count: s.leg === 'OUT' ? $('countS').value.trim() : null,
     lat: g ? g.lat : null, lng: g ? g.lng : null, accuracy: g ? g.accuracy : null,
   });
   busy = false;
-  $('btnSign').textContent = 'บันทึกลายเซ็น';
+  $('btnStart').textContent = '▶ เริ่มเที่ยว';
   if (res) {
     state.trips[res.key] = res.trip;
-    $('pax').value = ''; clearPad();
-    showResult(true, 'บันทึกลายเซ็นแล้ว', `คันที่ ${res.car} (${res.plate}) · ${res.dateText}`, `${res.slot} ${res.time.replace(':', '.')} น.\nคนแรก: ${res.trip.passenger}`);
+    $('pax').value = ''; $('countS').value = ''; clearPad();
+    showResult(true, 'เริ่มเที่ยวแล้ว', `คันที่ ${res.car} (${res.plate}) · ${res.dateText}`,
+      `${LEG[s.leg]} · ${res.slot} ${res.time.replace(':', '.')} น.\n${res.trip.route}\nคนแรก: ${res.trip.passenger}` + (res.trip.count != null ? `\nผู้โดยสาร ${res.trip.count} คน` : ''));
   }
   render();
 }
 
-async function submitCount() {
+async function submitEnd() {
   if (busy) return;
   busy = true; updateButtons();
-  $('btnCount').textContent = 'กำลังบันทึก…';
-  const res = await api('count', { car: sel.car, date: sel.date, slot: sel.slot, count: $('count').value.trim() });
+  $('btnEnd').textContent = 'กำลังบันทึก…';
+  const g = await locate(true);
+  const s = slot();
+  const res = await api('end', {
+    car: sel.car, date: sel.date, slot: sel.slot, count: s.leg === 'IN' ? $('countE').value.trim() : null,
+    lat: g ? g.lat : null, lng: g ? g.lng : null, accuracy: g ? g.accuracy : null,
+  });
   busy = false;
+  $('btnEnd').textContent = '■ จบเที่ยว';
   if (res) {
     state.trips[res.key] = res.trip;
-    $('count').value = '';
-    showResult(true, 'บันทึกจำนวนแล้ว', `คันที่ ${res.car} (${res.plate}) · ${res.dateText}`, `${res.slot} ${res.time.replace(':', '.')} น.\nผู้โดยสาร ${res.trip.count} คน`);
+    $('countE').value = '';
+    showResult(true, 'จบเที่ยวแล้ว', `คันที่ ${res.car} (${res.plate}) · ${res.dateText}`,
+      `${LEG[s.leg]} · ${res.slot}\n${res.trip.startAt}–${res.trip.endAt} น.` + (res.trip.count != null ? `\nผู้โดยสาร ${res.trip.count} คน` : ''));
   }
   render();
 }
-
 /* ---------- UI helpers ---------- */
 function showResult(ok, title, sub, extra) {
   $('resIcon').className = 'icon ' + (ok ? 'ok' : 'bad');
