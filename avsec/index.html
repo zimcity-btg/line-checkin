@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>ตอกบัตร_AVSEC</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --navy: #1E3A8A; --green: #06C755; --green-dark: #05a847; --red: #e5484d; --amber: #d98b00;
+      --bg: #f3f5f7; --card: #fff; --text: #16191d; --muted: #6b7280; --line: #e5e7eb;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: 'Noto Sans Thai', system-ui, sans-serif; background: var(--bg); color: var(--text); font-size: 15px; }
+    main { max-width: 480px; margin: 0 auto; padding: 16px 16px calc(24px + env(safe-area-inset-bottom)); }
+    .card { background: var(--card); border-radius: 16px; padding: 16px; margin-bottom: 12px; box-shadow: 0 1px 2px rgba(0,0,0,.05); }
+    .muted { color: var(--muted); font-size: 13px; }
+    .hidden { display: none !important; }
+
+    .profile { display: flex; align-items: center; gap: 12px; }
+    .profile img { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; background: var(--line); }
+    .profile .name { font-weight: 600; font-size: 17px; }
+    .clock { margin-left: auto; text-align: right; }
+    .clock .t { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+    .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: #e5e7eb; padding: 4px; border-radius: 12px; margin-bottom: 12px; }
+    .tabs button { font: inherit; font-weight: 600; border: 0; border-radius: 9px; padding: 10px 6px; background: transparent; color: var(--muted); cursor: pointer; }
+    .tabs button.on { background: #fff; color: var(--navy); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+
+    label.f { display: block; font-weight: 600; margin: 12px 0 6px; }
+    label.f:first-child { margin-top: 0; }
+    .inp, select.inp { width: 100%; font: inherit; font-size: 18px; padding: 11px 14px; border: 2px solid var(--line); border-radius: 12px; background: #fff; color: var(--text); }
+    .inp:focus { outline: none; border-color: var(--navy); }
+    .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .seg button, .slots button { font: inherit; padding: 10px 6px; border-radius: 12px; border: 2px solid var(--line); background: #fff; cursor: pointer; font-weight: 600; color: var(--text); }
+    .seg button.on, .slots button.on { border-color: var(--navy); background: #eef2ff; color: var(--navy); }
+    .slots { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .slots button { text-align: left; padding: 8px 10px; line-height: 1.35; }
+    .slots .tm { font-size: 18px; font-variant-numeric: tabular-nums; }
+    .slots .lb { font-size: 12px; font-weight: 500; color: var(--muted); display: block; }
+    .slots .st { font-size: 12px; font-weight: 500; display: block; margin-top: 2px; }
+    .ok { color: var(--green-dark); } .no { color: var(--amber); }
+
+    .pad-wrap { position: relative; border: 2px dashed #b6bfcc; border-radius: 12px; background: #fff; touch-action: none; }
+    #pad { display: block; width: 100%; height: 200px; border-radius: 10px; touch-action: none; }
+    .pad-hint { position: absolute; inset: 0; display: grid; place-items: center; color: #b6bfcc; pointer-events: none; font-size: 18px; }
+    .pad-line { position: absolute; left: 16px; right: 16px; bottom: 44px; border-bottom: 1px solid #d6dbe3; pointer-events: none; }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 6px; }
+    .link { background: none; border: 0; color: var(--navy); font: inherit; font-size: 14px; padding: 4px 0; cursor: pointer; font-weight: 600; }
+
+    .stepper { display: grid; grid-template-columns: 64px 1fr 64px; gap: 8px; align-items: center; }
+    .stepper button { font: inherit; font-size: 28px; font-weight: 700; height: 60px; border-radius: 12px; border: 2px solid var(--line); background: #fff; cursor: pointer; color: var(--navy); }
+    .stepper input { text-align: center; font-size: 30px; font-weight: 700; height: 60px; }
+
+    .done { background: #e6f9ee; color: var(--green-dark); border-radius: 12px; padding: 10px 12px; font-weight: 600; margin-top: 10px; }
+    .btn { display: block; width: 100%; border: 0; border-radius: 14px; padding: 16px 8px; font: inherit; font-size: 17px; font-weight: 700; cursor: pointer; color: #fff; background: var(--navy); margin-top: 14px; }
+    .btn.green { background: var(--green); }
+    .btn:disabled { background: #cfd4da; cursor: not-allowed; }
+
+    table.today { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 6px; }
+    table.today td { padding: 6px 4px; border-top: 1px solid var(--line); vertical-align: top; }
+    table.today td:first-child { font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; width: 48px; }
+
+    .notice { text-align: center; padding: 32px 16px; }
+    .notice h2 { margin: 8px 0; font-size: 19px; }
+    .spinner { width: 36px; height: 36px; border: 4px solid var(--line); border-top-color: var(--navy); border-radius: 50%; margin: 0 auto; animation: spin 1s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .overlay { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 10; }
+    .sheet { background: #fff; border-radius: 20px; padding: 24px 20px; width: 100%; max-width: 400px; text-align: center; }
+    .sheet .icon { width: 64px; height: 64px; border-radius: 50%; margin: 0 auto 8px; display: grid; place-items: center; font-size: 34px; color: #fff; }
+    .sheet .icon.ok { background: var(--green); } .sheet .icon.bad { background: var(--red); }
+    .sheet h2 { margin: 6px 0 4px; }
+    .sheet .extra { margin-top: 6px; font-weight: 600; white-space: pre-line; }
+    .sheet .btn { margin-top: 16px; padding: 14px; font-size: 16px; }
+    #dbg { color: #888; font-size: 11px; margin-top: 8px; word-break: break-all; }
+  </style>
+</head>
+<body>
+<main>
+  <section id="loading" class="card notice"><div class="spinner"></div><p class="muted">กำลังโหลด…</p></section>
+
+  <section id="blocked" class="card notice hidden">
+    <h2 id="blockedTitle"></h2>
+    <p id="blockedMsg" class="muted"></p>
+  </section>
+
+  <div id="app" class="hidden">
+    <section class="card profile">
+      <img id="avatar" alt="">
+      <div>
+        <div class="name" id="empName"></div>
+        <div class="muted" id="empCode"></div>
+      </div>
+      <div class="clock"><div class="t" id="clock">--:--</div><div class="muted" id="today"></div></div>
+    </section>
+
+    <nav class="tabs">
+      <button id="tabSign">✍️ ลายเซ็นพนักงาน</button>
+      <button id="tabCount">👥 จำนวนผู้โดยสาร</button>
+    </nav>
+
+    <!-- ===== เลือกเที่ยว ===== -->
+    <section class="card">
+      <label class="f" for="car">คันที่</label>
+      <select class="inp" id="car"></select>
+      <div class="muted" id="carRoute" style="margin-top:4px"></div>
+      <label class="f">วันที่</label>
+      <div class="seg">
+        <button id="dToday"></button>
+        <button id="dYesterday"></button>
+      </div>
+      <label class="f">ช่วงเวลา</label>
+      <div class="slots" id="slots"></div>
+    </section>
+
+    <!-- ===== ลายเซ็น ===== -->
+    <section class="card" id="viewSign">
+      <div id="signForm">
+        <label class="f" for="pax">ชื่อพนักงานที่ขึ้นรถคนแรก</label>
+        <input class="inp" id="pax" maxlength="60" placeholder="ชื่อ-นามสกุล" autocomplete="off">
+        <label class="f">ลายเซ็น</label>
+        <div class="pad-wrap">
+          <canvas id="pad"></canvas>
+          <div class="pad-line"></div>
+          <div class="pad-hint" id="padHint">เซ็นชื่อด้วยนิ้วในกรอบนี้</div>
+        </div>
+        <div class="row">
+          <span class="muted">ส่งมือถือให้พนักงานเซ็น แล้วกดบันทึก</span>
+          <button class="link" id="padClear">ล้างลายเซ็น</button>
+        </div>
+        <button class="btn" id="btnSign" disabled>บันทึกลายเซ็น</button>
+      </div>
+      <div class="done hidden" id="signDone"></div>
+    </section>
+
+    <!-- ===== จำนวนผู้โดยสาร ===== -->
+    <section class="card hidden" id="viewCount">
+      <label class="f" for="count">จำนวนคน/เที่ยว</label>
+      <div class="stepper">
+        <button id="minus" aria-label="ลด">−</button>
+        <input class="inp" id="count" inputmode="numeric" pattern="[0-9]*" placeholder="0" autocomplete="off">
+        <button id="plus" aria-label="เพิ่ม">+</button>
+      </div>
+      <div class="done hidden" id="countDone"></div>
+      <button class="btn green" id="btnCount" disabled>บันทึกจำนวนผู้โดยสาร</button>
+    </section>
+
+    <section class="card">
+      <strong id="sumTitle">สรุปเที่ยวของวันนี้</strong>
+      <table class="today" id="sumTable"></table>
+      <div id="dbg" class="hidden"></div>
+    </section>
+  </div>
+</main>
+
+<div id="overlay" class="overlay hidden">
+  <div class="sheet">
+    <div class="icon" id="resIcon"></div>
+    <h2 id="resTitle"></h2>
+    <div class="muted" id="resSub"></div>
+    <div class="extra" id="resExtra"></div>
+    <button class="btn" id="resClose">ตกลง</button>
+  </div>
+</div>
+
+<script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<script>
+/* ====== ตั้งค่า (แก้ 2 บรรทัดนี้ให้ตรงกับ OA นี้ — แต่ละค่าต้องอยู่บรรทัดเดียว) ====== */
+const LIFF_ID = '2013087909-1rZqTErE';
+const API_URL = 'https://script.google.com/macros/s/AKfycbxFAcmSt5yOvylJ5kHjeT9_b-a2tiBqxSccOSzB960Jx-DuaV4NJG_k8XtBsQbk-zWg/exec';
+/* ============================================================================= */
+const VERSION = 'avsec-2';
+const DEBUG = /debug=1/.test(location.href);
+function dbg(t) { if (!DEBUG) return; const d = document.getElementById('dbg'); d.classList.remove('hidden'); d.textContent += (d.textContent ? ' | ' : '') + t; }
+window.addEventListener('error', (e) => dbg('JS error: ' + e.message));
+window.addEventListener('unhandledrejection', (e) => dbg('Promise error: ' + (e.reason && e.reason.message || e.reason)));
+
+const $ = (id) => document.getElementById(id);
+let state = null, page = 'sign', sel = { car: '', date: '', slot: '' }, busy = false, pos = null;
+let strokes = 0, ctx = null, drawing = false, last = null;
+
+async function main() {
+  try {
+    await liff.init({ liffId: LIFF_ID });
+    if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return; }
+  } catch (e) {
+    return block('เปิดแอปไม่สำเร็จ', 'LIFF init error: ' + e.message);
+  }
+  page = new URLSearchParams(location.search).get('page') === 'count' ? 'count' : 'sign';
+  tickClock(); setInterval(tickClock, 1000);
+
+  const res = await api('status');
+  if (!res) return;
+  if (!res.employee.approved) {
+    return block('รอการอนุมัติ', `ลงทะเบียนชื่อ “${res.user.name}” แล้ว กรุณาแจ้งผู้ดูแลระบบให้อนุมัติ จากนั้นเปิดหน้านี้อีกครั้ง`);
+  }
+  if (!res.cars.length) return block('ยังไม่มีรถที่บันทึกได้', 'กรุณาแจ้งแอดมินให้ตั้งค่าคันที่ในชีต Vehicles / Schedule หรือคอลัมน์ “คันที่ประจำ” ใน Employees');
+  state = res;
+  $('loading').classList.add('hidden');
+  $('app').classList.remove('hidden');
+  dbg(VERSION);
+
+  if (state.user.picture) $('avatar').src = state.user.picture; else $('avatar').classList.add('hidden');
+  $('empName').textContent = state.employee.fullName || state.user.name;
+  $('empCode').textContent = state.employee.code ? 'รหัส ' + state.employee.code : '';
+
+  // คันที่: จำค่าล่าสุดไว้ในเครื่อง
+  const carSel = $('car');
+  state.cars.forEach((c) => { const o = document.createElement('option'); o.value = c.no; o.textContent = `คันที่ ${c.no} · ${c.plate}`; carSel.appendChild(o); });
+  let saved = ''; try { saved = localStorage.getItem('avsec_car') || ''; } catch (_) {}
+  sel.car = state.cars.some((c) => c.no === saved) ? saved : state.cars[0].no;
+  carSel.value = sel.car;
+  carSel.onchange = () => { sel.car = carSel.value; try { localStorage.setItem('avsec_car', sel.car); } catch (_) {} pickDefaultSlot(); render(); };
+
+  $('dToday').textContent = 'วันนี้ ' + ddmm(state.today);
+  $('dYesterday').textContent = 'เมื่อวาน ' + ddmm(state.yesterday);
+  $('dToday').onclick = () => { sel.date = state.today; pickDefaultSlot(); render(); };
+  $('dYesterday').onclick = () => { sel.date = state.yesterday; pickDefaultSlot(); render(); };
+  sel.date = state.today;
+  // หลังเที่ยงคืน ก่อนตี 2 → น่าจะบันทึกเที่ยวดึกของเมื่อวาน
+  if (new Date().getHours() < 2) sel.date = state.yesterday;
+  pickDefaultSlot();
+
+  $('tabSign').onclick = () => setPage('sign');
+  $('tabCount').onclick = () => setPage('count');
+  initPad();
+  $('pax').oninput = updateButtons;
+  $('padClear').onclick = clearPad;
+  $('btnSign').onclick = submitSign;
+  $('minus').onclick = () => bump(-1);
+  $('plus').onclick = () => bump(1);
+  $('count').oninput = updateButtons;
+  $('btnCount').onclick = submitCount;
+  $('resClose').onclick = () => $('overlay').classList.add('hidden');
+
+  setPage(page);
+  locate(false);
+}
+
+/* ---------- API ---------- */
+async function api(action, data = {}) {
+  try {
+    const r = await fetch(API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action, idToken: liff.getIDToken(), ...data }),
+    });
+    const res = await r.json();
+    if (!res.ok) {
+      if (res.code === 'TOKEN_INVALID' && !liff.isInClient()) { liff.logout(); liff.login({ redirectUri: location.href }); return null; }
+      if (action === 'status') block('ใช้งานไม่ได้', res.message); else showResult(false, 'บันทึกไม่สำเร็จ', res.message);
+      return null;
+    }
+    return res;
+  } catch (e) {
+    if (action === 'status') block('เชื่อมต่อไม่สำเร็จ', 'กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่');
+    else showResult(false, 'เชื่อมต่อไม่สำเร็จ', 'กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่');
+    return null;
+  }
+}
+
+/* ---------- เลือกเที่ยว ---------- */
+const car = () => state.cars.find((c) => c.no === sel.car);
+const key = (slot) => `${sel.date}|${sel.car}|${slot}`;
+const trip = (slot) => state.trips[key(slot || sel.slot)] || null;
+const minutesOf = (hm) => { const m = /^(\d{1,2}):(\d{2})$/.exec(hm || ''); return m ? +m[1] * 60 + +m[2] : null; };
+
+/** วันนี้ → ช่วงเวลาที่ใกล้เวลาปัจจุบันที่สุด / เมื่อวาน → เที่ยวสุดท้าย */
+function pickDefaultSlot() {
+  const slots = car().slots;
+  if (sel.date !== state.today) { sel.slot = slots[slots.length - 1].label; return; }
+  const now = new Date(), nm = now.getHours() * 60 + now.getMinutes();
+  let best = slots[0], bestD = Infinity;
+  slots.forEach((s) => { const m = minutesOf(s.time); if (m === null) return; const d = Math.abs(nm - m); if (d < bestD) { bestD = d; best = s; } });
+  sel.slot = best.label;
+}
+
+function setPage(p) {
+  page = p;
+  $('tabSign').classList.toggle('on', p === 'sign');
+  $('tabCount').classList.toggle('on', p === 'count');
+  $('viewSign').classList.toggle('hidden', p !== 'sign');
+  $('viewCount').classList.toggle('hidden', p !== 'count');
+  render();
+  if (p === 'sign') sizePad();
+}
+
+function render() {
+  const c = car();
+  $('carRoute').textContent = c.route + (c.driver ? ` · คนขับประจำ ${c.driver}` : '');
+  $('dToday').classList.toggle('on', sel.date === state.today);
+  $('dYesterday').classList.toggle('on', sel.date === state.yesterday);
+
+  const box = $('slots');
+  box.innerHTML = '';
+  c.slots.forEach((s) => {
+    const t = trip(s.label);
+    const b = document.createElement('button');
+    b.className = s.label === sel.slot ? 'on' : '';
+    b.innerHTML = '<span class="tm"></span><span class="lb"></span><span class="st"></span>';
+    b.children[0].textContent = s.time.replace(':', '.') + ' น.';
+    b.children[1].textContent = s.label;
+    const sig = t && t.passenger ? '✍️✓' : '✍️–';
+    const cnt = t && t.count != null ? `👥${t.count}` : '👥–';
+    b.children[2].textContent = `${sig}  ${cnt}`;
+    b.children[2].className = 'st ' + (t && t.passenger && t.count != null ? 'ok' : 'no');
+    b.onclick = () => { sel.slot = s.label; render(); };
+    box.appendChild(b);
+  });
+
+  const t = trip();
+  // ลายเซ็น
+  const signed = !!(t && t.passenger);
+  $('signForm').classList.toggle('hidden', signed);
+  $('signDone').classList.toggle('hidden', !signed);
+  if (signed) $('signDone').textContent = `✓ ${sel.slot} เซ็นแล้วโดย ${t.passenger} (${t.signedAt} น.)`;
+  // จำนวน
+  const has = t && t.count != null;
+  $('countDone').classList.toggle('hidden', !has);
+  if (has) $('countDone').textContent = `✓ บันทึกแล้ว ${t.count} คน (${t.countAt} น.) — กรอกใหม่เพื่อแก้ไข`;
+  $('btnCount').textContent = has ? 'แก้ไขจำนวนผู้โดยสาร' : 'บันทึกจำนวนผู้โดยสาร';
+
+  renderSummary();
+  updateButtons();
+}
+
+function renderSummary() {
+  $('sumTitle').textContent = `สรุปคันที่ ${sel.car} · ${sel.date === state.today ? 'วันนี้' : 'เมื่อวาน'} ${ddmm(sel.date)}`;
+  const tb = $('sumTable');
+  tb.innerHTML = '';
+  car().slots.forEach((s) => {
+    const t = trip(s.label);
+    const tr = document.createElement('tr');
+    tr.innerHTML = '<td></td><td></td>';
+    tr.children[0].textContent = s.time.replace(':', '.');
+    tr.children[1].textContent = `${s.label} · ` + (t ? `${t.passenger ? 'คนแรก ' + t.passenger : 'ยังไม่มีลายเซ็น'} · ${t.count != null ? t.count + ' คน' : 'ยังไม่กรอกจำนวน'}` : 'ยังไม่บันทึก');
+    tb.appendChild(tr);
+  });
+}
+
+function updateButtons() {
+  if (!state) return;
+  $('btnSign').disabled = busy || !$('pax').value.trim() || strokes < 1;
+  $('btnCount').disabled = busy || !/^\d+$/.test($('count').value.trim());
+}
+
+function bump(d) {
+  const n = Math.max(0, Math.min(state.config.maxCount || 200, (parseInt($('count').value, 10) || 0) + d));
+  $('count').value = String(n);
+  updateButtons();
+}
+
+/* ---------- ลายเซ็น ---------- */
+function initPad() {
+  const cv = $('pad');
+  ctx = cv.getContext('2d');
+  const p = (e) => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+  cv.addEventListener('pointerdown', (e) => { e.preventDefault(); cv.setPointerCapture(e.pointerId); drawing = true; last = p(e); dot(last); });
+  cv.addEventListener('pointermove', (e) => {
+    if (!drawing) return; e.preventDefault();
+    const q = p(e);
+    ctx.beginPath(); ctx.moveTo(last.x, last.y); ctx.lineTo(q.x, q.y); ctx.stroke();
+    last = q;
+  });
+  const end = () => { if (drawing) { drawing = false; strokes++; $('padHint').classList.add('hidden'); updateButtons(); } };
+  cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end); cv.addEventListener('pointerleave', end);
+  window.addEventListener('resize', () => { if (!strokes) sizePad(); });
+}
+
+function sizePad() {
+  const cv = $('pad');
+  const w = cv.clientWidth, h = cv.clientHeight;
+  if (!w) return;
+  const dpr = window.devicePixelRatio || 1;
+  cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.lineWidth = 2.6; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#0b1f5c'; ctx.fillStyle = '#0b1f5c';
+  strokes = 0; $('padHint').classList.remove('hidden');
+  updateButtons();
+}
+
+function dot(q) { ctx.beginPath(); ctx.arc(q.x, q.y, 1.3, 0, Math.PI * 2); ctx.fill(); }
+function clearPad() { sizePad(); }
+
+/** ย่อเป็นกว้าง 600px พื้นขาว แล้วส่งเป็น PNG base64 */
+function signatureData() {
+  const cv = $('pad');
+  const out = document.createElement('canvas');
+  out.width = 600; out.height = Math.round(600 * cv.height / cv.width);
+  const o = out.getContext('2d');
+  o.fillStyle = '#fff'; o.fillRect(0, 0, out.width, out.height);
+  o.drawImage(cv, 0, 0, out.width, out.height);
+  return out.toDataURL('image/png').split(',')[1];
+}
+
+/* ---------- ตำแหน่ง (เก็บเป็นหลักฐานประกอบ ไม่บังคับ) ---------- */
+function locate(wait) {
+  return new Promise((resolve) => {
+    if (!navigator.geolocation) return resolve(null);
+    if (pos && Date.now() - pos.t < 180000) return resolve(pos);
+    let done = false;
+    const finish = (v) => { if (!done) { done = true; resolve(v); } };
+    navigator.geolocation.getCurrentPosition(
+      (p) => { pos = { lat: p.coords.latitude, lng: p.coords.longitude, accuracy: p.coords.accuracy, t: Date.now() }; finish(pos); },
+      (e) => { dbg('geo: ' + e.message); finish(null); },
+      { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 });
+    if (wait) setTimeout(() => finish(pos), 5000); else finish(null);
+  });
+}
+
+/* ---------- ส่งข้อมูล ---------- */
+async function submitSign() {
+  if (busy) return;
+  busy = true; updateButtons();
+  $('btnSign').textContent = 'กำลังบันทึก…';
+  const g = await locate(true);
+  const res = await api('sign', {
+    car: sel.car, date: sel.date, slot: sel.slot, passenger: $('pax').value.trim(), signature: signatureData(),
+    lat: g ? g.lat : null, lng: g ? g.lng : null, accuracy: g ? g.accuracy : null,
+  });
+  busy = false;
+  $('btnSign').textContent = 'บันทึกลายเซ็น';
+  if (res) {
+    state.trips[res.key] = res.trip;
+    $('pax').value = ''; clearPad();
+    showResult(true, 'บันทึกลายเซ็นแล้ว', `คันที่ ${res.car} (${res.plate}) · ${res.dateText}`, `${res.slot} ${res.time.replace(':', '.')} น.\nคนแรก: ${res.trip.passenger}`);
+  }
+  render();
+}
+
+async function submitCount() {
+  if (busy) return;
+  busy = true; updateButtons();
+  $('btnCount').textContent = 'กำลังบันทึก…';
+  const res = await api('count', { car: sel.car, date: sel.date, slot: sel.slot, count: $('count').value.trim() });
+  busy = false;
+  if (res) {
+    state.trips[res.key] = res.trip;
+    $('count').value = '';
+    showResult(true, 'บันทึกจำนวนแล้ว', `คันที่ ${res.car} (${res.plate}) · ${res.dateText}`, `${res.slot} ${res.time.replace(':', '.')} น.\nผู้โดยสาร ${res.trip.count} คน`);
+  }
+  render();
+}
+
+/* ---------- UI helpers ---------- */
+function showResult(ok, title, sub, extra) {
+  $('resIcon').className = 'icon ' + (ok ? 'ok' : 'bad');
+  $('resIcon').textContent = ok ? '✓' : '!';
+  $('resTitle').textContent = title;
+  $('resSub').textContent = sub || '';
+  $('resExtra').textContent = extra || '';
+  $('overlay').classList.remove('hidden');
+}
+
+function block(title, msg) {
+  $('loading').classList.add('hidden');
+  $('app').classList.add('hidden');
+  $('blocked').classList.remove('hidden');
+  $('blockedTitle').textContent = title;
+  $('blockedMsg').textContent = msg;
+}
+
+function ddmm(d) { return d.slice(8, 10) + '/' + d.slice(5, 7); }
+
+function tickClock() {
+  const now = new Date();
+  $('clock').textContent = now.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+  $('today').textContent = now.toLocaleDateString('th-TH', { weekday: 'short', day: 'numeric', month: 'short' });
+}
+
+main();
+</script>
+</body>
+</html>
